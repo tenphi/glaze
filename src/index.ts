@@ -7,6 +7,7 @@
  */
 
 export { glaze } from './glaze';
+export { GlazeError } from './errors';
 
 export { GLAZE_EXPORT_VERSION } from './types';
 export {

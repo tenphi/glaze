@@ -13,6 +13,7 @@
  * - `serialize.ts` — authoring export type guards / version checks
  */
 
+import { GlazeError } from './errors';
 import { parseHex, srgbToOkhsl } from './okhsl-color-math';
 import {
   configure as configureImpl,
@@ -26,7 +27,7 @@ import {
   createColorToken,
   createColorTokenFromValue,
 } from './color-token';
-import { extractOkhslFromValue } from './color-value';
+import { extractOkhslFromValue, isColorValue } from './color-value';
 import { formatHdrVariant, formatVariant } from './formatters';
 import {
   computeLighting,
@@ -244,13 +245,13 @@ function standaloneLighting(
   input: GlazeLightingInput | GlazeGlowInput,
 ): ResolvedColorVariant {
   if (input?.bg === undefined) {
-    throw new Error(`glaze.${kind}(): "bg" is required.`);
+    throw new GlazeError(`glaze.${kind}(): "bg" is required.`);
   }
   if (
     typeof input.intensity !== 'number' ||
     !Number.isFinite(input.intensity)
   ) {
-    throw new Error(
+    throw new GlazeError(
       `glaze.${kind}(): "intensity" must be a finite number (got ${showValue(input.intensity)}).`,
     );
   }
@@ -337,13 +338,29 @@ glaze.formatHdr = function formatHdr(
 };
 
 /**
+ * Whether `glaze.color()` accepts `value`: a color string Glaze parses (hex or
+ * one of its color functions, with or without alpha) or a valid value object.
+ * Never throws and never warns, so it can screen user input before a call.
+ *
+ * @example
+ * ```ts
+ * glaze.isColor('#7a4dbf');  // true
+ * glaze.isColor('rgb(1 2)'); // false
+ * glaze.isColor('red');      // false: named colors aren't supported
+ * ```
+ */
+glaze.isColor = function isColor(value: unknown): value is GlazeColorValue {
+  return isColorValue(value);
+};
+
+/**
  * Create a theme from a hex color string.
  * Extracts hue and saturation from the color.
  */
 glaze.fromHex = function fromHex(hex: string): GlazeTheme {
   const rgb = parseHex(hex);
   if (!rgb) {
-    throw new Error(`glaze: invalid hex color "${hex}".`);
+    throw new GlazeError(`glaze: invalid hex color "${hex}".`);
   }
   const [h, s] = srgbToOkhsl(rgb);
   return createTheme({ hue: h, saturation: s * 100 });

@@ -24,6 +24,7 @@
  * color named `*-hue`) throws too.
  */
 
+import { GlazeError } from './errors';
 import {
   assertSplitHueFormat,
   claimHueVars,
@@ -93,7 +94,7 @@ function assertValidSeed(seed: GlazeThemeSeed): void {
     const optional = field === 'darkHue' || field === 'darkSaturation';
     if (optional && value === undefined) continue;
     if (typeof value !== 'number' || !Number.isFinite(value)) {
-      throw new Error(
+      throw new GlazeError(
         `glaze: theme seed ${field} must be a finite number (got ${showValue(value)}).`,
       );
     }

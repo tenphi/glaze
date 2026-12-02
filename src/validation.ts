@@ -13,6 +13,7 @@
  * processed after its base / bg / fg / target dependencies.
  */
 
+import { GlazeError } from './errors';
 import { extractOkhslFromValue } from './color-value';
 import { normalizeLightingTuning } from './config';
 import {
@@ -127,7 +128,7 @@ function assertField(
   isValid: (value: unknown) => boolean,
 ): void {
   if (value === undefined || isValid(value)) return;
-  throw new Error(
+  throw new GlazeError(
     `glaze: color "${name}" has an invalid "${field}" ${showValue(value)}.`,
   );
 }
@@ -140,7 +141,7 @@ function assertField(
  */
 function assertValidContrast(name: string, contrast: unknown): void {
   if (contrast === undefined || isPairOf(contrast, isContrastSpec)) return;
-  throw new Error(
+  throw new GlazeError(
     `glaze: color "${name}" has an invalid "contrast" ${showValue(contrast)}. ` +
       `Use a WCAG ratio or 'AA' / 'AAA' / 'AA-large' / 'AAA-large', ` +
       `{ wcag: … }, { apca: … }, or a [normal, highContrast] pair of these.`,
@@ -164,7 +165,7 @@ function assertConsistentContrastMetric(
   const normal = contrastMetricOf(pairNormal(contrast));
   const hc = contrastMetricOf(pairHC(contrast));
   if (normal === hc) return;
-  throw new Error(
+  throw new GlazeError(
     `glaze: color "${name}" has a "contrast" pair that switches metric ` +
       `(${normal} → ${hc}). A WCAG ratio and an APCA Lc are different scales; ` +
       `use one metric for both entries, e.g. { ${normal}: [normal, highContrast] }.`,
@@ -205,16 +206,16 @@ export function validateColorDefs(
         const ref = def[field];
         if (ref === undefined) {
           if (field === 'fg') continue;
-          throw new Error(`glaze: ${kind} "${name}" is missing "bg".`);
+          throw new GlazeError(`glaze: ${kind} "${name}" is missing "bg".`);
         }
         if (!allNames.has(ref)) {
-          throw new Error(
+          throw new GlazeError(
             `glaze: ${kind} "${name}" references non-existent ${field} "${ref}".`,
           );
         }
         const refKind = overlayKindOf(defs, ref);
         if (refKind !== undefined) {
-          throw new Error(
+          throw new GlazeError(
             `glaze: ${kind} "${name}" ${field} "${ref}" references a ${refKind} color.`,
           );
         }
@@ -235,12 +236,12 @@ export function validateColorDefs(
 
     if (isMixDef(def)) {
       if (!allNames.has(def.base)) {
-        throw new Error(
+        throw new GlazeError(
           `glaze: mix "${name}" references non-existent base "${def.base}".`,
         );
       }
       if (!allNames.has(def.target)) {
-        throw new Error(
+        throw new GlazeError(
           `glaze: mix "${name}" references non-existent target "${def.target}".`,
         );
       }
@@ -248,7 +249,7 @@ export function validateColorDefs(
         const ref = def[field];
         const refKind = overlayKindOf(defs, ref);
         if (refKind !== undefined) {
-          throw new Error(
+          throw new GlazeError(
             `glaze: mix "${name}" ${field} "${ref}" references a ${refKind} color.`,
           );
         }
@@ -277,7 +278,7 @@ export function validateColorDefs(
       try {
         extractOkhslFromValue(regDef.from);
       } catch (error) {
-        throw new Error(
+        throw new GlazeError(
           `glaze: color "${name}" has an invalid "from" value. ${
             error instanceof Error ? error.message : String(error)
           }`,
@@ -287,32 +288,34 @@ export function validateColorDefs(
     }
 
     if (regDef.contrast !== undefined && !regDef.base) {
-      throw new Error(`glaze: color "${name}" has "contrast" without "base".`);
+      throw new GlazeError(
+        `glaze: color "${name}" has "contrast" without "base".`,
+      );
     }
 
     // Either entry of a pair: a relative high-contrast entry on a root would
     // otherwise be read as an absolute tone (`'+20'` as tone 20).
     if (hasRelativeTone(regDef.tone) && !regDef.base) {
-      throw new Error(
+      throw new GlazeError(
         `glaze: color "${name}" has relative "tone" without "base".`,
       );
     }
 
     if (regDef.base && !allNames.has(regDef.base)) {
-      throw new Error(
+      throw new GlazeError(
         `glaze: color "${name}" references non-existent base "${regDef.base}".`,
       );
     }
 
     const baseKind = regDef.base && overlayKindOf(defs, regDef.base);
     if (baseKind) {
-      throw new Error(
+      throw new GlazeError(
         `glaze: color "${name}" base "${regDef.base}" references a ${baseKind} color.`,
       );
     }
 
     if (!hasAbsoluteTone(regDef) && regDef.base === undefined) {
-      throw new Error(
+      throw new GlazeError(
         `glaze: color "${name}" must have either absolute "tone" (root), "from" (a literal color), or "base" (dependent).`,
       );
     }
@@ -333,7 +336,7 @@ export function validateColorDefs(
   function dfs(name: string): void {
     if (!localNames.has(name)) return;
     if (inStack.has(name)) {
-      throw new Error(
+      throw new GlazeError(
         `glaze: circular base reference detected involving "${name}".`,
       );
     }

@@ -82,7 +82,7 @@ The literal color forms. They are accepted by `glaze.color()`, by [`from`](./col
 | `OklchColor` | `{ l: 0.85, c: 0.18, h: 152 }` | Same meaning as `oklch()`: L and C 0–1, H in degrees. |
 
 - Function names are case-insensitive. Components can be separated by spaces or commas.
-- An alpha component (`#rrggbbaa`, `#rgba`, `/ 0.8`, or any fourth component, comma- or space-separated) is dropped with a `console.warn`. Use [`opacity`](#glazecoloroverrides) instead:
+- An alpha component (`#rrggbbaa`, `#rgba`, `/ 0.8`, or any fourth component, comma- or space-separated) is a number (0–1), a percentage, or `none` (0), clamped to 0–1; anything else throws. It is dropped with a `console.warn`. Use [`opacity`](#glazecoloroverrides) instead:
 
   ```text
   glaze: alpha component dropped from "rgb(1 2 3 4)"; use the color's
@@ -106,6 +106,24 @@ The literal color forms. They are accepted by `glaze.color()`, by [`from`](./col
 | `{ r: 300, g: 0, b: 0 }` | `glaze.color: RgbColor r must be a finite number in 0–255 (got 300).` |
 
 The OKHSL, OKHST, and OKLCh object checks reject `s`, `l`, `t`, or `c` below 0, and above 1.5, which catches 0–100 input meant for the structured form. String components have no such guard (see `hsl()` above).
+
+Each error is a [`GlazeError`](./configuration.md#glazeerror).
+
+### `glaze.isColor(value)`
+
+```ts
+glaze.isColor(value: unknown): value is GlazeColorValue
+```
+
+Whether `glaze.color()` accepts `value`: a color string in one of the forms above, alpha included, or a valid value object. It never throws and never warns, so it can screen user input before a call:
+
+```ts
+glaze.isColor('#7a4dbf');           // true
+glaze.isColor('rgb(1 2 3 / 0.5)');  // true, and no "alpha dropped" warning
+glaze.isColor('rgb(1 2)');          // false
+glaze.isColor('red');               // false: named colors aren't supported
+glaze.isColor({ h: 152, s: 95, l: 74 }); // false: 0–100 in an OKHSL object
+```
 
 ## `GlazeColorOverrides`
 

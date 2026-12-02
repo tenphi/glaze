@@ -315,6 +315,25 @@ Hue isn't mapped. Dark variants re-anchor relative hues to the theme's `darkHue`
 
 Glaze validates a theme's definitions when it resolves — on the first `resolve()` or output call after the definitions change, not when you call `colors()`. Graph errors throw; recoverable numeric bounds are clamped; a physically unreachable target pins to the limit of its search and warns; risky combinations resolve and warn.
 
+### `GlazeError`
+
+Every error Glaze throws is a `GlazeError`, a named export that extends `Error`. A `catch` can tell bad input from a bug without matching the message:
+
+```ts
+import { glaze, GlazeError } from '@tenphi/glaze';
+
+try {
+  token = glaze.color(userInput);
+} catch (error) {
+  if (!(error instanceof GlazeError)) throw error;
+  token = fallback;
+}
+```
+
+- `name` is `'GlazeError'`. Check it when two copies of the package may meet (an ESM and a CommonJS build), where `instanceof` can't see the other copy's class.
+- A wrapped error keeps the original as its `cause`: a theme color's invalid `from` throws a `GlazeError` whose `cause` is the parser's.
+- To screen a color without a `try`, use [`glaze.isColor(value)`](./color-tokens.md#glazeiscolorvalue).
+
 ### Errors
 
 | Condition | Message |
@@ -355,7 +374,7 @@ Every place that takes a `GlazeColorValue` — a theme color's `from`, `glaze.co
 | Hex of the wrong length (not 3, 4, 6, or 8 digits) or with non-hex digits | `glaze: invalid hex color "#zzz".` |
 | A string that isn't hex or `rgb()` / `rgba()` / `hsl()` / `hsla()` / `okhsl()` / `okhst()` / `oklch()` (named colors included) | `glaze: unsupported color string "red".` |
 | A color function without exactly 3 components (alpha aside) | `glaze: expected 3 components in "rgb(1 2)".` |
-| A color-function component that isn't a number (or `none`), or has a unit it can't take | `glaze: invalid component "abc" in "hsl(abc 50% 50%)".` |
+| A color-function component that isn't a number (or `none`), or has a unit it can't take; an alpha component included | `glaze: invalid component "abc" in "hsl(abc 50% 50%)".` |
 | `{ h, s, l }` with a non-finite field | `glaze.color: OkhslColor h/s/l must be finite numbers.` |
 | `{ h, s, l }` with `s` or `l` above 1.5 | `glaze.color: OkhslColor s/l must be in 0–1 range. Did you mean the structured form { hue, saturation, tone } (which uses 0–100)?` |
 | `{ h, s, l }`, `{ h, s, t }`, or `{ l, c, h }` with a 0–1 field below 0 | `glaze.color: OkhslColor s must be 0 or more (got -0.1).` (`OkhstColor` / `OklchColor` likewise) |

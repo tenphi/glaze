@@ -26,6 +26,7 @@
  * `APCA_HC_ENHANCEMENT` and `APCA_MAX_LC` constants.
  */
 
+import { GlazeError } from './errors';
 import {
   okhslToLinearSrgb,
   contrastRatioFromLuminance,
@@ -285,7 +286,7 @@ export function resolveContrastForLevel(
   polarity?: 'fg' | 'bg',
 ): ResolvedContrast {
   if (!Number.isFinite(level)) {
-    throw new Error(
+    throw new GlazeError(
       `glaze: resolveContrastForLevel needs a finite level (got ${level}).`,
     );
   }
@@ -306,7 +307,7 @@ export function resolveContrastForLevel(
   );
   if (f >= 1) return hc;
   if (normal.metric !== hc.metric) {
-    throw new Error(
+    throw new GlazeError(
       `glaze: a "contrast" pair cannot switch metric between its normal ` +
         `(${normal.metric}) and high-contrast (${hc.metric}) entry — the two ` +
         `targets are on different scales. Use one metric for both entries.`,

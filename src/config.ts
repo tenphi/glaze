@@ -32,6 +32,7 @@
  * or handed out can't change a resolve or an export.
  */
 
+import { GlazeError } from './errors';
 import { showValue } from './hc-pair';
 import { MAX_HEADROOM } from './lighting';
 import type { LightingKind } from './lighting';
@@ -93,7 +94,7 @@ export function normalizeContrastLevel(
 ): number | 'auto' {
   if (value === undefined || value === 'auto') return 'auto';
   if (typeof value !== 'number' || !Number.isFinite(value)) {
-    throw new Error(
+    throw new GlazeError(
       `glaze: contrastLevel must be a finite number 0–100 or 'auto' (got ${showValue(value)}).`,
     );
   }
@@ -108,7 +109,7 @@ export function normalizeContrastLevel(
  */
 export function normalizeDarkDesaturation(value: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
-    throw new Error(
+    throw new GlazeError(
       `glaze: darkDesaturation must be a finite number 0–1 (got ${showValue(value)}).`,
     );
   }
@@ -147,7 +148,7 @@ export function normalizeHeadroom(
   deferred?: DeferredWarnings,
 ): number {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
-    throw new Error(
+    throw new GlazeError(
       `glaze: ${where}.headroom must be a finite number ≥ 0 — stops above ` +
         `SDR white (got ${showValue(value)}).`,
     );
@@ -189,7 +190,7 @@ export function normalizeLightingTuning(
       value !== undefined &&
       (typeof value !== 'number' || !Number.isFinite(value))
     ) {
-      throw new Error(
+      throw new GlazeError(
         `glaze: ${where}.${field} must be a finite number (got ${showValue(value)}).`,
       );
     }
@@ -197,7 +198,7 @@ export function normalizeLightingTuning(
   const headroom = (tuning as { headroom?: unknown } | null)?.headroom;
   if (headroom === undefined) return out;
   if (kind === 'shadow') {
-    throw new Error(
+    throw new GlazeError(
       `glaze: ${where}.headroom is not supported — a shadow darkens toward ` +
         `black, and nothing goes below black. Headroom is for glows ` +
         `(glowTuning or a glow's tuning).`,

@@ -3,6 +3,7 @@
  * validation shared by `themeFrom` / `colorFrom` / `paletteFrom`.
  */
 
+import { GlazeError } from './errors';
 import { GLAZE_EXPORT_VERSION } from './types';
 import type {
   GlazeColorTokenExport,
@@ -32,12 +33,12 @@ export function assertExportVersion(
     !Number.isInteger(data.version) ||
     data.version < 1
   ) {
-    throw new Error(
+    throw new GlazeError(
       `${factory}: invalid "version" field — expected an integer >= 1 (got ${JSON.stringify(data.version)}).`,
     );
   }
   if (data.version > GLAZE_EXPORT_VERSION) {
-    throw new Error(
+    throw new GlazeError(
       `${factory}: unsupported export version ${data.version} (this library supports version ${GLAZE_EXPORT_VERSION}). Upgrade @tenphi/glaze to load this snapshot.`,
     );
   }
@@ -70,7 +71,7 @@ export function assertNoLegacyShadows(
     shadows.length > 0
       ? `shadow colors (${shadows.map((n) => JSON.stringify(n)).join(', ')})`
       : 'a "shadowTuning" config';
-  throw new Error(
+  throw new GlazeError(
     `${factory}: this snapshot is export version 1 (Glaze 1.1–2) and contains ${what}. ` +
       `Glaze 3 changed what shadow "intensity", "fg" and tuning mean, so it ` +
       `would restore with different shadows. Re-author them as described in ` +
@@ -90,7 +91,7 @@ export function assertExportKind(
 ): void {
   if (data.kind === undefined) return;
   if (data.kind !== expected) {
-    throw new Error(
+    throw new GlazeError(
       `${factory}: expected kind "${expected}", got ${JSON.stringify(data.kind)}.`,
     );
   }

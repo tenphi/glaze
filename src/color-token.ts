@@ -31,6 +31,7 @@
  * that reads itself through `var()`.
  */
 
+import { GlazeError } from './errors';
 import {
   copyConfigOverride,
   freezeConfigForExport,
@@ -151,7 +152,7 @@ function sparseValueFormLocal(
  */
 function validateStandaloneOpacity(value: number): void {
   if (!Number.isFinite(value) || value < 0 || value > 1) {
-    throw new Error(
+    throw new GlazeError(
       `glaze.color: opacity must be a finite number in 0–1 (got ${value}).`,
     );
   }
@@ -167,7 +168,7 @@ function validateStandaloneOpacity(value: number): void {
  */
 function validateStructuredInput(input: GlazeColorInput): void {
   if (!Number.isFinite(input.hue)) {
-    throw new Error(
+    throw new GlazeError(
       `glaze.color: structured hue must be a finite number (got ${input.hue}).`,
     );
   }
@@ -176,7 +177,7 @@ function validateStructuredInput(input: GlazeColorInput): void {
     input.saturation < 0 ||
     input.saturation > 100
   ) {
-    throw new Error(
+    throw new GlazeError(
       `glaze.color: structured saturation must be a finite number in 0–100 (got ${input.saturation}).`,
     );
   }
@@ -189,7 +190,7 @@ function validateStructuredInput(input: GlazeColorInput): void {
       value < 0 ||
       value > 100
     ) {
-      throw new Error(
+      throw new GlazeError(
         `glaze.color: structured ${label} must be a finite number in 0–100 or 'max'/'min' (got ${String(value)}).`,
       );
     }
@@ -206,7 +207,7 @@ function validateStructuredInput(input: GlazeColorInput): void {
       input.saturationFactor < 0 ||
       input.saturationFactor > 1
     ) {
-      throw new Error(
+      throw new GlazeError(
         `glaze.color: structured saturationFactor must be a finite number in 0–1 (got ${input.saturationFactor}).`,
       );
     }
@@ -217,7 +218,7 @@ function validateStructuredInput(input: GlazeColorInput): void {
       ? Number.isFinite(input.darkHue)
       : isRelativeValue(input.darkHue))
   ) {
-    throw new Error(
+    throw new GlazeError(
       `glaze.color: structured darkHue must be a finite number or a '+N' / '-N' offset (got ${showValue(input.darkHue)}).`,
     );
   }
@@ -227,7 +228,7 @@ function validateStructuredInput(input: GlazeColorInput): void {
       input.darkSaturation < 0 ||
       input.darkSaturation > 100
     ) {
-      throw new Error(
+      throw new GlazeError(
         `glaze.color: structured darkSaturation must be a finite number in 0–100 (got ${input.darkSaturation}).`,
       );
     }
@@ -238,7 +239,7 @@ function validateStructuredInput(input: GlazeColorInput): void {
       input.darkSaturationFactor < 0 ||
       input.darkSaturationFactor > 1
     ) {
-      throw new Error(
+      throw new GlazeError(
         `glaze.color: structured darkSaturationFactor must be a finite number in 0–1 (got ${input.darkSaturationFactor}).`,
       );
     }
@@ -252,7 +253,7 @@ function validateStructuredInput(input: GlazeColorInput): void {
  */
 function validateStandaloneName(name: string): void {
   if (typeof name !== 'string' || name.trim() === '') {
-    throw new Error(
+    throw new GlazeError(
       'glaze.color: name must be a non-empty string. ' +
         'Omit `name` if you do not want to set a debug label.',
     );
@@ -261,7 +262,7 @@ function validateStandaloneName(name: string): void {
     const reserved = [...RESERVED_STANDALONE_NAMES]
       .map((n) => `"${n}"`)
       .join(', ');
-    throw new Error(
+    throw new GlazeError(
       `glaze.color: name "${name}" is reserved (used internally). ` +
         `Reserved names are: ${reserved}. Pick a different name.`,
     );
@@ -1006,19 +1007,19 @@ function rehydrateStructuredInput(
  */
 export function colorFromExport(data: GlazeColorTokenExport): GlazeColorToken {
   if (data === null || typeof data !== 'object') {
-    throw new Error(
+    throw new GlazeError(
       `glaze.colorFrom: expected an object from token.export(), got ${data === null ? 'null' : typeof data}.`,
     );
   }
   assertExportKind(data, 'color', 'glaze.colorFrom');
   assertExportVersion(data, 'glaze.colorFrom');
   if (data.form !== 'value' && data.form !== 'structured') {
-    throw new Error(
+    throw new GlazeError(
       `glaze.colorFrom: invalid "form" field — expected "value" or "structured" (got ${JSON.stringify((data as { form?: unknown }).form)}).`,
     );
   }
   if (data.input === undefined) {
-    throw new Error(
+    throw new GlazeError(
       `glaze.colorFrom: missing "input" field — expected the original ${data.form === 'value' ? 'GlazeColorValue' : 'GlazeColorInput'}.`,
     );
   }

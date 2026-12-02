@@ -30,6 +30,7 @@
  *   `$extensions['me.tenphi.glaze'].hdr` of the scheme documents that have it.
  */
 
+import { GlazeError } from './errors';
 import {
   buildHueDeclarations,
   buildHuePlans,
@@ -178,7 +179,7 @@ export function formatHdrVariant(
   format: GlazeHdrFormat = 'srgb',
 ): string | undefined {
   if (format !== 'srgb' && format !== 'srgb-linear') {
-    throw new Error(
+    throw new GlazeError(
       `glaze: unknown HDR format ${JSON.stringify(format)}. ` +
         `Use 'srgb' or 'srgb-linear'.`,
     );
