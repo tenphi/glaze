@@ -15,6 +15,12 @@
  * resolver reads a base under another dark window back through the link's
  * own). The hook's result is cached per pass with the token's resolve.
  *
+ * With a `backdrop`, a translucent base is painted over it in each scheme
+ * (`paintOver`) before the token resolves against it, and a painted base
+ * resolves without the base's hook: the resolver reads the painted color's dark
+ * tone back through the window. With `keepAlpha`, a value string's alpha below
+ * 1 becomes the token's `opacity` (`readValueInput`).
+ *
  * A token's role is pinned here rather than left to the resolver's chain: an
  * explicit `role`, else `'text'`. The token is the foreground against its
  * anchor — its `base`, or the hidden seed holding its own input color — and
@@ -31,8 +37,10 @@
  * that reads itself through `var()`.
  */
 
+import { GlazeError } from './errors';
 import {
   copyConfigOverride,
+  layerToneWindow,
   freezeConfigForExport,
   getConfig,
   getConfigVersion,
@@ -52,7 +60,12 @@ import {
   type HueVarLabels,
   type SplitHueOwners,
 } from './channels';
-import { copyColorValue, extractOkhslFromValue } from './color-value';
+import {
+  copyColorValue,
+  extractOkhslFromValue,
+  readColorValue,
+} from './color-value';
+import { paintOver } from './composite';
 import { assertAllPastel, assertNativeFormat } from './format-guard';
 import { toTone } from './okhst';
 import { pairNormal, showValue } from './hc-pair';
@@ -137,7 +150,8 @@ function sparseValueFormLocal(
   const own = copyConfigOverride(userOverride);
   return {
     ...own,
-    lightTone: own?.lightTone !== undefined ? own.lightTone : false,
+    // A partial window merges with this default, the window it overrides.
+    lightTone: layerToneWindow(false, own?.lightTone),
   };
 }
 
@@ -151,7 +165,7 @@ function sparseValueFormLocal(
  */
 function validateStandaloneOpacity(value: number): void {
   if (!Number.isFinite(value) || value < 0 || value > 1) {
-    throw new Error(
+    throw new GlazeError(
       `glaze.color: opacity must be a finite number in 0–1 (got ${value}).`,
     );
   }
@@ -167,7 +181,7 @@ function validateStandaloneOpacity(value: number): void {
  */
 function validateStructuredInput(input: GlazeColorInput): void {
   if (!Number.isFinite(input.hue)) {
-    throw new Error(
+    throw new GlazeError(
       `glaze.color: structured hue must be a finite number (got ${input.hue}).`,
     );
   }
@@ -176,7 +190,7 @@ function validateStructuredInput(input: GlazeColorInput): void {
     input.saturation < 0 ||
     input.saturation > 100
   ) {
-    throw new Error(
+    throw new GlazeError(
       `glaze.color: structured saturation must be a finite number in 0–100 (got ${input.saturation}).`,
     );
   }
@@ -189,7 +203,7 @@ function validateStructuredInput(input: GlazeColorInput): void {
       value < 0 ||
       value > 100
     ) {
-      throw new Error(
+      throw new GlazeError(
         `glaze.color: structured ${label} must be a finite number in 0–100 or 'max'/'min' (got ${String(value)}).`,
       );
     }
@@ -206,7 +220,7 @@ function validateStructuredInput(input: GlazeColorInput): void {
       input.saturationFactor < 0 ||
       input.saturationFactor > 1
     ) {
-      throw new Error(
+      throw new GlazeError(
         `glaze.color: structured saturationFactor must be a finite number in 0–1 (got ${input.saturationFactor}).`,
       );
     }
@@ -217,7 +231,7 @@ function validateStructuredInput(input: GlazeColorInput): void {
       ? Number.isFinite(input.darkHue)
       : isRelativeValue(input.darkHue))
   ) {
-    throw new Error(
+    throw new GlazeError(
       `glaze.color: structured darkHue must be a finite number or a '+N' / '-N' offset (got ${showValue(input.darkHue)}).`,
     );
   }
@@ -227,7 +241,7 @@ function validateStructuredInput(input: GlazeColorInput): void {
       input.darkSaturation < 0 ||
       input.darkSaturation > 100
     ) {
-      throw new Error(
+      throw new GlazeError(
         `glaze.color: structured darkSaturation must be a finite number in 0–100 (got ${input.darkSaturation}).`,
       );
     }
@@ -238,7 +252,7 @@ function validateStructuredInput(input: GlazeColorInput): void {
       input.darkSaturationFactor < 0 ||
       input.darkSaturationFactor > 1
     ) {
-      throw new Error(
+      throw new GlazeError(
         `glaze.color: structured darkSaturationFactor must be a finite number in 0–1 (got ${input.darkSaturationFactor}).`,
       );
     }
@@ -252,7 +266,7 @@ function validateStructuredInput(input: GlazeColorInput): void {
  */
 function validateStandaloneName(name: string): void {
   if (typeof name !== 'string' || name.trim() === '') {
-    throw new Error(
+    throw new GlazeError(
       'glaze.color: name must be a non-empty string. ' +
         'Omit `name` if you do not want to set a debug label.',
     );
@@ -261,7 +275,7 @@ function validateStandaloneName(name: string): void {
     const reserved = [...RESERVED_STANDALONE_NAMES]
       .map((n) => `"${n}"`)
       .join(', ');
-    throw new Error(
+    throw new GlazeError(
       `glaze.color: name "${name}" is reserved (used internally). ` +
         `Reserved names are: ${reserved}. Pick a different name.`,
     );
@@ -421,10 +435,11 @@ function createColorTokenFromDefs(
   primary: string,
   configOverride: GlazeConfigOverride | undefined,
   baseToken: GlazeColorToken | undefined,
+  backdropToken: GlazeColorToken | undefined,
   buildExport: (override?: GlazeConfigOverride) => GlazeColorTokenExport,
 ): GlazeColorToken {
   const baseHook = baseToken && darkAnchorHooks.get(baseToken);
-  const externalAnchors = baseHook
+  const baseAnchors = baseHook
     ? new Map([[STANDALONE_BASE, baseHook]])
     : undefined;
 
@@ -432,8 +447,13 @@ function createColorTokenFromDefs(
     map: Map<string, ResolvedColor> | null;
     version: number;
     effectiveConfig: GlazeConfigResolved;
-    /** The resolved `base` token the map was resolved against. */
+    /**
+     * The resolved `base` the map was resolved against: painted over the
+     * `backdrop` where it is translucent.
+     */
     externalBases?: Map<string, ResolvedColor>;
+    /** The base's dark-anchor hook, unless the base was painted. */
+    externalAnchors?: Map<string, DarkAnchorHook>;
     /**
      * This token's dark-delta anchor per pass (normal, high contrast). Cached
      * with the resolve, so a token linking to it reads it in O(1): a chain of
@@ -457,9 +477,17 @@ function createColorTokenFromDefs(
     // Resolved here, not through a helper: a chain of linked tokens recurses
     // through this line once per link, so an extra frame shortens the chain
     // that fits on the stack.
-    const externalBases = baseToken
-      ? new Map([[STANDALONE_BASE, baseToken.resolve()]])
+    const base = baseToken?.resolve();
+    const painted =
+      base && backdropToken
+        ? paintOver(base, () => backdropToken.resolve())
+        : base;
+    const externalBases = painted
+      ? new Map([[STANDALONE_BASE, painted]])
       : undefined;
+    // A painted base is no authored color, so its hook doesn't apply: the
+    // resolver reads the painted color's dark tone back through the window.
+    const externalAnchors = painted === base ? baseAnchors : undefined;
     const map = resolveAllColors(
       seed,
       defs,
@@ -467,13 +495,20 @@ function createColorTokenFromDefs(
       externalBases,
       externalAnchors,
     );
-    cache = { map, version, effectiveConfig, externalBases, anchors: [] };
+    cache = {
+      map,
+      version,
+      effectiveConfig,
+      externalBases,
+      externalAnchors,
+      anchors: [],
+    };
     return map;
   };
 
   const darkAnchor: DarkAnchorHook = (isHighContrast) => {
     const resolved = resolveOnce();
-    const { anchors, effectiveConfig, externalBases } = cache!;
+    const { anchors, effectiveConfig, externalBases, externalAnchors } = cache!;
     const pass = isHighContrast ? 1 : 0;
     return (anchors[pass] ??= {
       tone: darkAnchorOf(primary, isHighContrast, {
@@ -655,6 +690,23 @@ function resolveBaseToken(
 }
 
 /**
+ * Resolve `backdrop` like `base`. It is the surface under the base, so it
+ * needs one.
+ */
+function resolveBackdropToken(
+  backdrop: GlazeColorToken | GlazeColorValue | undefined,
+  baseToken: GlazeColorToken | undefined,
+): GlazeColorToken | undefined {
+  if (backdrop === undefined) return undefined;
+  if (baseToken === undefined) {
+    throw new GlazeError(
+      'glaze.color: "backdrop" needs a "base": it is the surface the base is painted over.',
+    );
+  }
+  return resolveBaseToken(backdrop);
+}
+
+/**
  * Discriminate a `GlazeColorToken` from a raw `GlazeColorValue`.
  */
 export function isGlazeColorToken(
@@ -686,6 +738,7 @@ export function createColorToken(
   const primary = userName ?? STANDALONE_VALUE;
 
   const baseToken = resolveBaseToken(input.base);
+  const backdropToken = resolveBackdropToken(input.backdrop, baseToken);
   const hasExternalBase = baseToken !== undefined;
   const needsSeedAnchor = !hasExternalBase && input.contrast !== undefined;
 
@@ -734,11 +787,16 @@ export function createColorToken(
     primary,
     localOverride,
     baseToken,
+    backdropToken,
     (exportArg) => ({
       kind: 'color',
       version: GLAZE_EXPORT_VERSION,
       form: 'structured',
-      input: buildStructuredInputExport(input, baseToken, exportArg),
+      input: buildStructuredInputExport(
+        input,
+        { base: baseToken, backdrop: backdropToken },
+        exportArg,
+      ),
       config: freezeConfigForExport(localOverride, exportArg),
     }),
   );
@@ -755,11 +813,13 @@ export function createColorTokenFromValue(
 ): GlazeColorToken {
   const value = copyColorValue(input);
   const options = inputOptions && copyTokenOptions(inputOptions);
-  const main = extractOkhslFromValue(value);
+  const { main, defOptions } = readValueInput(value, options);
   const baseToken = resolveBaseToken(options?.base);
-  const { seed, defs, primary } = buildStandaloneValueDefs(main, options);
+  const backdropToken = resolveBackdropToken(options?.backdrop, baseToken);
+  const { seed, defs, primary } = buildStandaloneValueDefs(main, defOptions);
 
   const localOverride = sparseValueFormLocal(configOverride);
+  const links = { base: baseToken, backdrop: backdropToken };
 
   return createColorTokenFromDefs(
     seed,
@@ -767,17 +827,41 @@ export function createColorTokenFromValue(
     primary,
     localOverride,
     baseToken,
+    backdropToken,
     (exportArg) => ({
       kind: 'color',
       version: GLAZE_EXPORT_VERSION,
       form: 'value',
       input: copyColorValue(value),
       ...(options !== undefined
-        ? { overrides: buildOverridesExport(options, baseToken, exportArg) }
+        ? { overrides: buildOverridesExport(options, links, exportArg) }
         : {}),
       config: freezeConfigForExport(localOverride, exportArg),
     }),
   );
+}
+
+/**
+ * Read a value-form token's color. With `keepAlpha`, a string's alpha below 1
+ * becomes the def's `opacity` unless the options set one, and nothing warns
+ * (an alpha of 1 sets nothing, so it can't trip the contrast-and-opacity
+ * warning); the
+ * options themselves stay as given, so `export()` keeps `keepAlpha` and a
+ * restored token reads the alpha again.
+ */
+function readValueInput(
+  value: GlazeColorValue,
+  options: GlazeColorOverrides | undefined,
+): { main: OkhslColor; defOptions: GlazeColorOverrides | undefined } {
+  if (!options?.keepAlpha) {
+    return { main: extractOkhslFromValue(value), defOptions: options };
+  }
+  const { color, alpha } = readColorValue(value);
+  const defOptions =
+    alpha !== undefined && alpha < 1 && options.opacity === undefined
+      ? { ...options, opacity: alpha }
+      : options;
+  return { main: color, defOptions };
 }
 
 // ============================================================================
@@ -793,7 +877,7 @@ export function createColorTokenFromValue(
  */
 function buildOverridesExport(
   options: GlazeColorOverrides,
-  baseToken: GlazeColorToken | undefined,
+  links: TokenLinks,
   exportArg?: GlazeConfigOverride,
 ): GlazeColorOverridesExport {
   const out: GlazeColorOverridesExport = {};
@@ -816,17 +900,39 @@ function buildOverridesExport(
     out.contrast = copyContrast(options.contrast);
   }
   if (options.opacity !== undefined) out.opacity = options.opacity;
+  if (options.keepAlpha !== undefined) out.keepAlpha = options.keepAlpha;
   if (options.name !== undefined) out.name = options.name;
   if (options.pastel !== undefined) out.pastel = options.pastel;
   if (options.role !== undefined) out.role = options.role;
-  if (baseToken !== undefined) out.base = baseToken.export(exportArg);
+  exportLinks(out, links, exportArg);
   return out;
+}
+
+/** The tokens a token links to: its `base`, and the `backdrop` under it. */
+interface TokenLinks {
+  base: GlazeColorToken | undefined;
+  backdrop: GlazeColorToken | undefined;
+}
+
+/**
+ * Write `base` and `backdrop` into a snapshot, each as its token's own
+ * snapshot (a raw value as the token it was wrapped in).
+ */
+function exportLinks(
+  out: GlazeColorOverridesExport | GlazeColorInputExport,
+  links: TokenLinks,
+  exportArg?: GlazeConfigOverride,
+): void {
+  if (links.base !== undefined) out.base = links.base.export(exportArg);
+  if (links.backdrop !== undefined) {
+    out.backdrop = links.backdrop.export(exportArg);
+  }
 }
 
 /** The structured-input counterpart of `buildOverridesExport`. */
 function buildStructuredInputExport(
   input: GlazeColorInput,
-  baseToken: GlazeColorToken | undefined,
+  links: TokenLinks,
   exportArg?: GlazeConfigOverride,
 ): GlazeColorInputExport {
   const out: GlazeColorInputExport = {
@@ -851,7 +957,7 @@ function buildStructuredInputExport(
   if (input.name !== undefined) out.name = input.name;
   if (input.pastel !== undefined) out.pastel = input.pastel;
   if (input.role !== undefined) out.role = input.role;
-  if (baseToken !== undefined) out.base = baseToken.export(exportArg);
+  exportLinks(out, links, exportArg);
   return out;
 }
 
@@ -891,8 +997,10 @@ const TOKEN_OPTION_KEYS = [
   'mode',
   'autoFlip',
   'opacity',
+  'keepAlpha',
   'contrast',
   'base',
+  'backdrop',
   'name',
   'pastel',
   'role',
@@ -919,6 +1027,9 @@ function copyTokenOptions<T extends GlazeColorOverrides | GlazeColorInput>(
   if (copy.base !== undefined && !isGlazeColorToken(copy.base)) {
     copy.base = copyColorValue(copy.base);
   }
+  if (copy.backdrop !== undefined && !isGlazeColorToken(copy.backdrop)) {
+    copy.backdrop = copyColorValue(copy.backdrop);
+  }
   return copy;
 }
 
@@ -929,6 +1040,18 @@ function isExportedToken(
   candidate: GlazeColorTokenExport | GlazeColorValue,
 ): candidate is GlazeColorTokenExport {
   return isColorTokenExport(candidate);
+}
+
+/** Restore `base` and `backdrop` from a snapshot: tokens, or raw values. */
+function rehydrateLinks(
+  out: GlazeColorOverrides | GlazeColorInput,
+  data: GlazeColorOverridesExport | GlazeColorInputExport,
+): void {
+  for (const key of ['base', 'backdrop'] as const) {
+    const link = data[key];
+    if (link === undefined) continue;
+    out[key] = isExportedToken(link) ? colorFromExport(link) : link;
+  }
 }
 
 function rehydrateOverrides(
@@ -952,14 +1075,11 @@ function rehydrateOverrides(
   if (data.autoFlip !== undefined) out.autoFlip = data.autoFlip;
   if (data.contrast !== undefined) out.contrast = data.contrast;
   if (data.opacity !== undefined) out.opacity = data.opacity;
+  if (data.keepAlpha !== undefined) out.keepAlpha = data.keepAlpha;
   if (data.name !== undefined) out.name = data.name;
   if (data.pastel !== undefined) out.pastel = data.pastel;
   if (data.role !== undefined) out.role = data.role;
-  if (data.base !== undefined) {
-    out.base = isExportedToken(data.base)
-      ? colorFromExport(data.base)
-      : data.base;
-  }
+  rehydrateLinks(out, data);
   return out;
 }
 
@@ -988,11 +1108,7 @@ function rehydrateStructuredInput(
   if (data.name !== undefined) out.name = data.name;
   if (data.pastel !== undefined) out.pastel = data.pastel;
   if (data.role !== undefined) out.role = data.role;
-  if (data.base !== undefined) {
-    out.base = isExportedToken(data.base)
-      ? colorFromExport(data.base)
-      : data.base;
-  }
+  rehydrateLinks(out, data);
   return out;
 }
 
@@ -1006,19 +1122,19 @@ function rehydrateStructuredInput(
  */
 export function colorFromExport(data: GlazeColorTokenExport): GlazeColorToken {
   if (data === null || typeof data !== 'object') {
-    throw new Error(
+    throw new GlazeError(
       `glaze.colorFrom: expected an object from token.export(), got ${data === null ? 'null' : typeof data}.`,
     );
   }
   assertExportKind(data, 'color', 'glaze.colorFrom');
   assertExportVersion(data, 'glaze.colorFrom');
   if (data.form !== 'value' && data.form !== 'structured') {
-    throw new Error(
+    throw new GlazeError(
       `glaze.colorFrom: invalid "form" field — expected "value" or "structured" (got ${JSON.stringify((data as { form?: unknown }).form)}).`,
     );
   }
   if (data.input === undefined) {
-    throw new Error(
+    throw new GlazeError(
       `glaze.colorFrom: missing "input" field — expected the original ${data.form === 'value' ? 'GlazeColorValue' : 'GlazeColorInput'}.`,
     );
   }

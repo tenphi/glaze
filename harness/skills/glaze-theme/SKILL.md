@@ -39,9 +39,9 @@ To start from a brand color, read its hue, saturation and tone first: `npx -y @h
 2. It prints each color in all four schemes and each color's contrast against its base. A ✗ is a missed floor. It exits with 1 while any floor is missed. In a large palette, `--color <part>` keeps the colors whose name contains the part, with their bases, and `--theme <name>` keeps one theme.
 3. Fix each ✗ and each Glaze warning. Usual fixes: move the authored tone further from the base, choose a base further away, widen the scheme's tone window, lower a target that is stricter than the design needs, or give the high-contrast side its own value with a pair.
 4. Run it again until every floor is met. The high-contrast columns count: a user with "increase contrast" on sees them.
-5. To try one color without a theme file, run `npx -y @harnesspm/cli run glaze:color <color> --base <surface> --contrast <floor>`. The color is a value or a `glaze.color()` input as JSON, such as `'{"from":"#2563eb","tone":40}'`. Floors: `AA`, `4.5`, `apca:content`.
+5. To try one color without a theme file, run `npx -y @harnesspm/cli run glaze:color <color> --base <surface> --contrast <floor>`. The color is a value or a `glaze.color()` input as JSON, such as `'{"from":"#2563eb","tone":40}'`. Floors: `AA`, `4.5`, `apca:content`. On a translucent surface, such as a 30% fill, pass the base as `'{"from":"<fill>","keepAlpha":true}'` and add `--backdrop <page>`: the fill is measured as painted over the page, as `glaze.color()` solves it.
 6. For two literal colors, such as a brand color on white, run `npx -y @harnesspm/cli run glaze:contrast <text> <background>`. APCA is not symmetric, so the text color comes first.
 
 ## 5. Export
 
-Keep the export the application already uses: `tokens()`, `tasty()`, `css()`, `json()`, `dtcg()` or `tailwind()`, on a theme or on the palette. Which schemes are emitted is set once with `glaze.configure({ modes })`. Read "Exporting and integration" before you change an export.
+Keep the export the application already uses: `tokens()`, `tasty()`, `css()`, `json()`, `dtcg()` or `tailwind()`, on a theme or on the palette. For a consumer that parses only hex, such as a chart or map library, pass `format: 'hex'`. Which schemes are emitted is set once with `glaze.configure({ modes })`. Read "Exporting and integration" before you change an export.

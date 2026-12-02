@@ -82,11 +82,12 @@ The literal color forms. They are accepted by `glaze.color()`, by [`from`](./col
 | `OklchColor` | `{ l: 0.85, c: 0.18, h: 152 }` | Same meaning as `oklch()`: L and C 0–1, H in degrees. |
 
 - Function names are case-insensitive. Components can be separated by spaces or commas.
-- An alpha component (`#rrggbbaa`, `#rgba`, `/ 0.8`, or any fourth component, comma- or space-separated) is dropped with a `console.warn`. Use [`opacity`](#glazecoloroverrides) instead:
+- An alpha component (`#rrggbbaa`, `#rgba`, `/ 0.8`, or any fourth component, comma- or space-separated) is dropped unread, with a `console.warn`, unless a `glaze.color()` token sets [`keepAlpha`](#keeping-a-colors-alpha); then it must be a number (0–1), a percentage, or `none` (0), clamped to 0–1, and anything else throws. Use [`opacity`](#glazecoloroverrides) otherwise:
 
   ```text
   glaze: alpha component dropped from "rgb(1 2 3 4)"; use the color's
-    `opacity` (or a transparent mix) for translucency.
+    `opacity`, glaze.color({ from, keepAlpha: true }), or a transparent
+    mix for translucency.
   ```
 - Value objects are recognized by their keys: `r`, `g`, `b` → RGB; `l`, `c`, `h` → OKLCh; `h`, `s`, `t` → OKHST; otherwise OKHSL.
 - A hue is a bare number (degrees) or takes `deg`, `turn`, `rad`, or `grad`: `hsl(0.5turn 50% 50%)` has hue 180°.
@@ -107,6 +108,24 @@ The literal color forms. They are accepted by `glaze.color()`, by [`from`](./col
 
 The OKHSL, OKHST, and OKLCh object checks reject `s`, `l`, `t`, or `c` below 0, and above 1.5, which catches 0–100 input meant for the structured form. String components have no such guard (see `hsl()` above).
 
+Each error is a [`GlazeError`](./configuration.md#glazeerror).
+
+### `glaze.isColor(value)`
+
+```ts
+glaze.isColor(value: unknown): value is GlazeColorValue
+```
+
+Whether `value` is a `GlazeColorValue` that `glaze.color()` accepts: a color string in one of the forms above, alpha included, or a valid value object. It reads the value as `glaze.color()` does, so an alpha component is not read. It never throws and never warns (any error while reading the value, a throwing getter included, means `false`), so it can screen user input before a call:
+
+```ts
+glaze.isColor('#7a4dbf');           // true
+glaze.isColor('rgb(1 2 3 / 0.5)');  // true, and no "alpha dropped" warning
+glaze.isColor('rgb(1 2)');          // false
+glaze.isColor('red');               // false: named colors aren't supported
+glaze.isColor({ h: 152, s: 95, l: 74 }); // false: 0–100 in an OKHSL object
+```
+
 ## `GlazeColorOverrides`
 
 The fields a value form can carry next to its color. `GlazeFromInput` is `GlazeColorOverrides` plus a required `from: GlazeColorValue`; a bare string or value object is the same with no overrides.
@@ -124,7 +143,9 @@ The fields a value form can carry next to its color. `GlazeFromInput` is `GlazeC
 | `autoFlip` | `boolean` | The config's `autoFlip` | Mirror out-of-range results instead of clamping. See [`autoFlip`](./color-definitions.md#autoflip). |
 | `contrast` | `HCPair<ContrastSpec>` | — | Contrast floor. Without `base`, measured against the input value itself; with `base`, against the base in each scheme. See [Contrast and high contrast](./contrast.md#contrastspec). |
 | `base` | `GlazeColorToken \| GlazeColorValue` | — | The color this token's contrast and tone delta are measured against. See [Pairing colors](#pairing-colors). |
+| `backdrop` | `GlazeColorToken \| GlazeColorValue` | — | The surface under a translucent `base`: the base is measured as painted over it. Requires `base`. See [Translucent bases](#translucent-bases). |
 | `opacity` | `number` | `1` | Fixed alpha, 0–1. Out of range throws. With `contrast`, emits a `console.warn`. |
+| `keepAlpha` | `boolean` | `false` | Keep a color string's alpha as `opacity`, with no "alpha dropped" warning. An explicit `opacity` wins; a value without alpha stays opaque. See [Keeping a color's alpha](#keeping-a-colors-alpha). |
 | `pastel` | `boolean` | The config override's `pastel` (`false`) | See [Per-color `pastel`](./color-definitions.md#per-color-pastel). |
 | `role` | `RoleInput` | `'text'` | Fixes APCA polarity. See [Roles on tokens](#roles-on-tokens). |
 | `name` | `string` | — | Debug label. See [`name`](#name). |
@@ -137,6 +158,24 @@ glaze.color({ from: '#1a1a2e', saturation: 50 });
 // saturation 0.375 → 0.187
 glaze.color({ from: '#1a1a2e', saturationFactor: 0.5 });
 ```
+
+### Keeping a color's alpha
+
+A color string's alpha is dropped by default, with a warning. To adapt a translucent color, such as one a user picked, and keep it translucent, set `keepAlpha`:
+
+```ts
+const picked = glaze.color({ from: '#7a4dbf80', keepAlpha: true });
+
+picked.resolve().dark.alpha; // ≈ 0.502 (0x80 / 255)
+glaze.format(picked.resolve().light, 'hex'); // '#7a4dbf80'
+glaze.format(picked.resolve().dark, 'hex'); // the dark-adapted color, alpha 0x80
+```
+
+- The alpha becomes the token's `opacity`, so every variant and every output carries it.
+- An explicit `opacity` wins over the string's alpha. An alpha of 1 sets no `opacity`, so an opaque `#…ff` from a color picker resolves as the plain color.
+- With `keepAlpha`, the alpha is read as strictly as the other components: one that isn't a number, a percentage or `none` throws (`glaze: invalid component "abc" in "rgb(1 2 3 / abc)".`).
+- `export()` keeps `keepAlpha`, so `glaze.colorFrom()` reads the alpha again.
+- A raw `base` value is wrapped with plain `glaze.color(value)` and loses its alpha. To keep a translucent base's alpha, pass it as a token, `glaze.color({ from: fill, keepAlpha: true })`, with a [`backdrop`](#translucent-bases).
 
 ## `GlazeColorInput`
 
@@ -155,6 +194,7 @@ The structured form: the same definition a theme color would have, with its own 
 | `autoFlip` | `boolean` | The config's `autoFlip` | Mirror out-of-range results instead of clamping. |
 | `opacity` | `number` | `1` | Fixed alpha, 0–1. |
 | `base` | `GlazeColorToken \| GlazeColorValue` | — | See [Pairing colors](#pairing-colors). |
+| `backdrop` | `GlazeColorToken \| GlazeColorValue` | — | Requires `base`. See [Translucent bases](#translucent-bases). |
 | `contrast` | `HCPair<ContrastSpec>` | — | Without `base`, measured against the token's own input color (`hue`, `saturation`, normal `tone`). |
 | `pastel` | `boolean` | The config override's `pastel` (`false`) | Per-color `pastel`. |
 | `role` | `RoleInput` | `'text'` | Fixes APCA polarity. See [Roles on tokens](#roles-on-tokens). |
@@ -324,6 +364,32 @@ const label = glaze.color({
 });
 ```
 
+### Translucent bases
+
+A base with an alpha below 1 shows the surface under it, so its own color is not what the text sits on. Set `backdrop` to that surface, and in each scheme Glaze paints the base over it (`source-over` on gamma-encoded sRGB, as browsers paint) and solves `contrast` and a tone delta against the painted color:
+
+```ts
+// A table cell's 30% red fill, from a user or an API, on the page.
+const fill = glaze.color({ from: 'rgb(220 38 38 / 0.3)', keepAlpha: true });
+
+const cellText = glaze.color({
+  from: '#ffffff',
+  base: fill,
+  backdrop: '#ffffff',
+  contrast: 'AA',
+});
+// light: the painted fill is #f5bebe, so the text darkens to #565656 (4.55:1).
+// Without backdrop, the fill is read as opaque red and white text "passes".
+```
+
+- `backdrop` takes a token or a raw value, wrapped like `base`, so a raw page color adapts to dark mode.
+- The backdrop is painted as opaque: its own alpha is ignored.
+- In a scheme where the base is opaque, the base is used as is. A token whose base is opaque everywhere resolves exactly as it would without a `backdrop`.
+- A tone delta steps from the painted color, and in dark it reads that color back through the dark window, as for a `'fixed'` base.
+- `backdrop` without `base` throws: `glaze.color: "backdrop" needs a "base": it is the surface the base is painted over.`
+- `export()` writes the backdrop as its token's snapshot, like the base.
+- To get the painted color itself, for one scheme, use [`glaze.composite()`](./utilities.md#glazecompositetop-bottom).
+
 ### Roles on tokens
 
 A token's [role](./color-definitions.md#roles) is its explicit `role`, or `'text'`. The token is the foreground and its anchor is the background, whichever anchor it has:
@@ -404,7 +470,7 @@ const restored = glaze.colorFrom(JSON.parse(JSON.stringify(data)));
 | `form` | `'value' \| 'structured'` | Which input shape created the token. |
 | `input` | `GlazeColorValue \| GlazeColorInputExport` | The raw value (`form: 'value'`) or the structured input. |
 | `overrides` | `GlazeColorOverridesExport` | The value form's overrides, when any were given. |
-| `config` | `GlazeConfigOverride` | The frozen effective config. |
+| `config` | `GlazeConfigSnapshot` | The frozen effective config, with whole tone windows. |
 
 `GlazeColorInputExport` and `GlazeColorOverridesExport` have the same fields as `GlazeColorInput` and `GlazeColorOverrides`, except that a `base` is stored as its `GlazeColorTokenExport`: a raw-value base as the snapshot of the token it is wrapped in, so its config is frozen too. A snapshot written by an earlier release with a raw-value base still restores, with that base following the live config.
 

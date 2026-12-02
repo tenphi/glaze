@@ -9,11 +9,17 @@
  * - `lighting.ts` — shadow / glow solver (`glaze.shadow`, `glaze.glow`,
  *   including a glow's HDR value)
  * - `formatters.ts` — variant → string (`glaze.format`, `glaze.formatHdr`)
+ * - `color-value.ts` — color value parsing (`glaze.isColor`)
+ * - `contrast-solver.ts` — `measureContrast` (`glaze.contrast`)
+ * - `composite.ts` — browser compositing (`glaze.composite`)
  * - `config.ts` — global config singleton
  * - `serialize.ts` — authoring export type guards / version checks
+ * - `errors.ts` — `GlazeError`, which every `throw` here uses
  */
 
+import { GlazeError } from './errors';
 import { parseHex, srgbToOkhsl } from './okhsl-color-math';
+import { measureContrast } from './contrast-solver';
 import {
   configure as configureImpl,
   getConfig,
@@ -26,7 +32,8 @@ import {
   createColorToken,
   createColorTokenFromValue,
 } from './color-token';
-import { extractOkhslFromValue } from './color-value';
+import { extractOkhslFromValue, isColorValue } from './color-value';
+import { compositeVariant } from './composite';
 import { formatHdrVariant, formatVariant } from './formatters';
 import {
   computeLighting,
@@ -55,6 +62,7 @@ import type {
   GlazeColorTokenExport,
   GlazeColorValue,
   GlazeConfig,
+  GlazeContrastResult,
   GlazeConfigOverride,
   GlazeConfigResolved,
   GlazeFromInput,
@@ -219,6 +227,11 @@ glaze.color = function color(
   if (typeof input === 'string') {
     return createColorTokenFromValue(input, undefined, config);
   }
+  if (typeof input !== 'object' || input === null) {
+    throw new GlazeError(
+      `glaze.color: expected a color value or an input object (got ${showValue(input)}).`,
+    );
+  }
 
   // Object inputs — discriminate by key presence
   const obj = input as object;
@@ -244,13 +257,13 @@ function standaloneLighting(
   input: GlazeLightingInput | GlazeGlowInput,
 ): ResolvedColorVariant {
   if (input?.bg === undefined) {
-    throw new Error(`glaze.${kind}(): "bg" is required.`);
+    throw new GlazeError(`glaze.${kind}(): "bg" is required.`);
   }
   if (
     typeof input.intensity !== 'number' ||
     !Number.isFinite(input.intensity)
   ) {
-    throw new Error(
+    throw new GlazeError(
       `glaze.${kind}(): "intensity" must be a finite number (got ${showValue(input.intensity)}).`,
     );
   }
@@ -312,6 +325,11 @@ glaze.format = function format(
   colorFormat?: GlazeColorFormat,
   pastel?: boolean,
 ): string {
+  if (typeof variant !== 'object' || variant === null) {
+    throw new GlazeError(
+      `glaze.format: expected a resolved variant (got ${showValue(variant)}).`,
+    );
+  }
   return formatVariant(variant, colorFormat, pastel);
 };
 
@@ -337,13 +355,76 @@ glaze.formatHdr = function formatHdr(
 };
 
 /**
+ * Whether `glaze.color()` accepts `value`: a color string Glaze parses (hex or
+ * one of its color functions, with or without alpha) or a valid value object.
+ * Never throws and never warns, so it can screen user input before a call.
+ *
+ * @example
+ * ```ts
+ * glaze.isColor('#7a4dbf');  // true
+ * glaze.isColor('rgb(1 2)'); // false
+ * glaze.isColor('red');      // false: named colors aren't supported
+ * ```
+ */
+glaze.isColor = function isColor(value: unknown): value is GlazeColorValue {
+  return isColorValue(value);
+};
+
+/**
+ * Measure a text color on a background: the WCAG 2 ratio and the signed APCA
+ * Lc, scored the way the contrast solver scores them. Each takes a color value
+ * or a resolved variant (read with its `pastel` flag). The pair is measured as
+ * opaque: a string's alpha is dropped with a warning and a variant's alpha is
+ * ignored, so paint a translucent color first with `glaze.composite()`.
+ *
+ * To keep a color readable on another, pair them instead (`base` +
+ * `contrast`) and let Glaze solve it; this is for measuring a pair you
+ * already have.
+ *
+ * @example
+ * ```ts
+ * glaze.contrast('#777777', '#ffffff'); // { wcag: 4.478…, apca: 71.11… }
+ * glaze.contrast('#ffffff', '#000000').apca; // negative: light on dark
+ * glaze.contrast(text.resolve().dark, page.resolve().dark).wcag;
+ * ```
+ */
+glaze.contrast = function contrast(
+  text: GlazeColorValue | ResolvedColorVariant,
+  background: GlazeColorValue | ResolvedColorVariant,
+): GlazeContrastResult {
+  return measureContrast(text, background);
+};
+
+/**
+ * The opaque color a translucent `top` variant paints over `bottom`, as the
+ * browser composites it (`source-over` on gamma-encoded sRGB: 50% black over
+ * white is the gamma midpoint, `rgb(127.5 127.5 127.5)`). `bottom` is painted
+ * as opaque. Use it per scheme, for
+ * example to measure or export what a translucent fill looks like on the page:
+ *
+ * ```ts
+ * const painted = glaze.composite(fill.resolve().dark, page.resolve().dark);
+ * glaze.format(painted, 'hex');
+ * ```
+ *
+ * To keep text readable on a translucent fill, pair it with `base: fill` and
+ * `backdrop: page` instead, and Glaze solves against the painted color.
+ */
+glaze.composite = function composite(
+  top: ResolvedColorVariant,
+  bottom: ResolvedColorVariant,
+): ResolvedColorVariant {
+  return compositeVariant(top, bottom);
+};
+
+/**
  * Create a theme from a hex color string.
  * Extracts hue and saturation from the color.
  */
 glaze.fromHex = function fromHex(hex: string): GlazeTheme {
   const rgb = parseHex(hex);
   if (!rgb) {
-    throw new Error(`glaze: invalid hex color "${hex}".`);
+    throw new GlazeError(`glaze: invalid hex color "${hex}".`);
   }
   const [h, s] = srgbToOkhsl(rgb);
   return createTheme({ hue: h, saturation: s * 100 });

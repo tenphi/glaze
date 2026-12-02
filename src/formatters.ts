@@ -2,8 +2,11 @@
  * Output formatting for resolved color maps.
  *
  * Owns the CSS-string formatter dispatch table (`okhsl` / `rgb` / `hsl` /
- * `oklch`), the HDR glow writer (`formatHdrVariant`: extended `color(srgb …)`,
- * or `color(srgb-linear …)` on request), and the token-map shapes Glaze emits:
+ * `oklch`, plus `hex` through `formatHex`: `#rrggbb`, `#rrggbbaa` when
+ * translucent; an unknown format name throws a `GlazeError`),
+ * `assertVariant` (the variant check behind `glaze.composite()`), the HDR
+ * glow writer (`formatHdrVariant`: extended `color(srgb …)`, or
+ * `color(srgb-linear …)` on request), and the token-map shapes Glaze emits:
  * - `buildTokenMap` — Tasty style-to-state bindings (`#name` keys, state aliases).
  * - `buildFlatTokenMap` — `{ light, dark, ... }` per-variant maps.
  * - `buildJsonMap` — `{ name: { light, dark, ... } }` per-color JSON.
@@ -30,6 +33,7 @@
  *   `$extensions['me.tenphi.glaze'].hdr` of the scheme documents that have it.
  */
 
+import { GlazeError } from './errors';
 import {
   buildHueDeclarations,
   buildHuePlans,
@@ -53,7 +57,7 @@ import {
 import { okhstToOkhsl, toneFromY, variantToOkhsl } from './okhst';
 import { hdrToLinearSrgb, hdrToSrgb } from './lighting';
 import { getConfig } from './config';
-import { hcMirrorsNormal } from './hc-pair';
+import { hcMirrorsNormal, showValue } from './hc-pair';
 import type {
   DtcgColorSpace,
   DtcgColorToken,
@@ -129,7 +133,7 @@ export function emptySchemeLines(): Record<Scheme, string[]> {
 }
 
 const formatters: Record<
-  Exclude<GlazeColorFormat, 'okhst'>,
+  Exclude<GlazeColorFormat, 'okhst' | 'hex'>,
   (h: number, s: number, l: number, pastel: boolean) => string
 > = {
   okhsl: formatOkhsl,
@@ -152,17 +156,66 @@ export function formatVariant(
   // wins over the format-time fallback, so output matches resolution.
   const effectivePastel = v.pastel ?? pastel;
 
+  if (format === 'hex') return formatHex(v, effectivePastel);
+
   let base: string;
   if (format === 'okhst') {
     base = formatOkhst(v.h, v.s, v.t, effectivePastel);
   } else {
+    const writer = Object.hasOwn(formatters, format)
+      ? formatters[format]
+      : undefined;
+    if (!writer) {
+      throw new GlazeError(
+        `glaze: unknown color format ${JSON.stringify(format)}. Use 'oklch', 'rgb', 'hsl', 'hex', 'okhsl' or 'okhst'.`,
+      );
+    }
     const { l } = variantToOkhsl(v);
-    base = formatters[format](v.h, v.s, l, effectivePastel);
+    base = writer(v.h, v.s, l, effectivePastel);
   }
 
   if (v.alpha >= 1) return base;
   const closing = base.lastIndexOf(')');
   return `${base.slice(0, closing)} / ${fmt(v.alpha, 4)})`;
+}
+
+/**
+ * A variant as `#rrggbb`, or `#rrggbbaa` when translucent: 8 bits per channel,
+ * rounded, the channels clamped to sRGB as `srgbToHex` clamps them.
+ */
+function formatHex(v: ResolvedColorVariant, pastel: boolean): string {
+  if (!Number.isFinite(v.alpha)) {
+    throw new GlazeError(
+      `glaze: a variant's alpha must be a finite number (got ${v.alpha}).`,
+    );
+  }
+  const { h, s, l } = variantToOkhsl(v);
+  const hex = srgbToHex(okhslToSrgb(h, s, l, pastel));
+  if (v.alpha >= 1) return hex;
+  const alpha = Math.round(Math.max(0, v.alpha) * 255);
+  return hex + alpha.toString(16).padStart(2, '0');
+}
+
+/**
+ * Throw a `GlazeError` unless `v` is a resolved variant: an object with finite
+ * `h`, `s`, `t` and `alpha`. For the public statics that take a variant a
+ * caller may have built by hand (`glaze.composite()`).
+ */
+export function assertVariant(
+  v: unknown,
+  where: string,
+): asserts v is ResolvedColorVariant {
+  const fields = typeof v === 'object' && v !== null ? v : undefined;
+  const bad = fields
+    ? (['h', 's', 't', 'alpha'] as const).find(
+        (key) => !Number.isFinite((fields as Record<string, unknown>)[key]),
+      )
+    : undefined;
+  if (!fields || bad) {
+    throw new GlazeError(
+      `glaze: ${where} must be a resolved variant with finite h, s, t and alpha (got ${showValue(v)}).`,
+    );
+  }
 }
 
 /**
@@ -178,7 +231,7 @@ export function formatHdrVariant(
   format: GlazeHdrFormat = 'srgb',
 ): string | undefined {
   if (format !== 'srgb' && format !== 'srgb-linear') {
-    throw new Error(
+    throw new GlazeError(
       `glaze: unknown HDR format ${JSON.stringify(format)}. ` +
         `Use 'srgb' or 'srgb-linear'.`,
     );

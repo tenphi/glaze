@@ -1,4 +1,5 @@
 import { glaze } from './glaze';
+import { GlazeError } from './errors';
 import { apcaContrast } from './contrast-solver';
 import {
   apcaLuminanceFromLinearRgb,
@@ -518,7 +519,7 @@ describe('glaze.color value strings', () => {
       theme.resolve();
       expect(warn).toHaveBeenCalledTimes(1);
       expect(warn.mock.calls[0][0]).toBe(
-        'glaze: alpha component dropped from "rgb(10 20 30 / 0.5)"; use the color\'s `opacity` (or a transparent mix) for translucency.',
+        'glaze: alpha component dropped from "rgb(10 20 30 / 0.5)"; use the color\'s `opacity`, glaze.color({ from, keepAlpha: true }), or a transparent mix for translucency.',
       );
     } finally {
       warn.mockRestore();
@@ -763,5 +764,288 @@ describe('glaze.color copies by property access', () => {
       depth++;
     }
     expect(depth).toBe(1001);
+  });
+});
+
+describe('glaze.color keepAlpha', () => {
+  /** Run `call` with `console.warn` stubbed; return the warnings. */
+  function warningsOf(call: () => void): string[] {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      call();
+      return warn.mock.calls.map((args) => String(args[0]));
+    } finally {
+      warn.mockRestore();
+    }
+  }
+
+  it.each<[string, string, number]>([
+    ['#7a4dbf80', '#7a4dbf', 0x80 / 255],
+    ['#abc8', '#abc', 0x88 / 255],
+    ['rgb(122 77 191 / 0.5)', 'rgb(122 77 191)', 0.5],
+    ['rgba(122, 77, 191, 25%)', 'rgb(122 77 191)', 0.25],
+    ['rgb(122 77 191 0.3)', 'rgb(122 77 191)', 0.3],
+    ['hsla(264, 46%, 53%, 0.4)', 'hsl(264 46% 53%)', 0.4],
+    ['okhsl(300 0.6 0.5 / 0.6)', 'okhsl(300 0.6 0.5)', 0.6],
+    ['oklch(0.5 0.15 300 / 1.5)', 'oklch(0.5 0.15 300)', 1],
+    ['oklch(0.5 0.15 300 / none)', 'oklch(0.5 0.15 300)', 0],
+  ])(
+    'keeps the alpha of %s as opacity in every variant',
+    (value, opaque, alpha) => {
+      let token: GlazeColorToken | undefined;
+      expect(
+        warningsOf(() => {
+          token = glaze.color({ from: value, keepAlpha: true });
+          token.resolve();
+        }),
+      ).toEqual([]);
+      const resolved = token!.resolve();
+      const plain = glaze.color(opaque).resolve();
+      for (const scheme of SCHEMES) {
+        expect(resolved[scheme].alpha).toBeCloseTo(alpha, 12);
+        expect({ ...resolved[scheme], alpha: 1 }).toEqual(plain[scheme]);
+      }
+    },
+  );
+
+  it('writes the alpha into every output', () => {
+    const token = glaze.color({ from: '#7a4dbf80', keepAlpha: true });
+    expect(glaze.format(token.resolve().light, 'hex')).toBe('#7a4dbf80');
+    expect(token.json({ format: 'hex' }).dark).toMatch(/^#[0-9a-f]{6}80$/);
+    expect(token.css({ name: 'pick' }).light).toMatch(/ \/ 0\.502\);$/);
+  });
+
+  it('sets no opacity for an alpha of 1, so a floor does not warn', () => {
+    const page = glaze.color('#ffffff');
+    for (const value of [
+      '#336699ff',
+      'rgb(51 102 153 / 1)',
+      'rgb(51 102 153 / 100%)',
+    ]) {
+      const warnings = warningsOf(() => {
+        const token = glaze.color({
+          from: value,
+          keepAlpha: true,
+          base: page,
+          contrast: 'AA',
+        });
+        expect(token.resolve()).toEqual(
+          glaze
+            .color({ from: '#336699', base: page, contrast: 'AA' })
+            .resolve(),
+        );
+      });
+      expect(warnings).toEqual([]);
+    }
+  });
+
+  it('throws for an alpha it cannot read, which the default only drops', () => {
+    for (const value of ['rgb(1 2 3 / abc)', 'rgba(1, 2, 3, x)']) {
+      expect(() => glaze.color({ from: value, keepAlpha: true })).toThrow(
+        /invalid component/,
+      );
+      const warnings = warningsOf(() => {
+        expect(glaze.color(value).resolve().light.alpha).toBe(1);
+      });
+      expect(warnings.join('\n')).toContain('alpha component dropped');
+    }
+  });
+
+  it('lets an explicit opacity win', () => {
+    const token = glaze.color({
+      from: '#7a4dbf80',
+      keepAlpha: true,
+      opacity: 0.25,
+    });
+    expect(token.resolve().light.alpha).toBe(0.25);
+  });
+
+  it('leaves a color without alpha opaque', () => {
+    for (const value of ['#7a4dbf', { h: 300, s: 0.5, l: 0.5 }] as const) {
+      const token = glaze.color({ from: value, keepAlpha: true });
+      expect(token.resolve().dark.alpha).toBe(1);
+    }
+  });
+
+  it('drops the alpha with a warning when off', () => {
+    const warnings = warningsOf(() => {
+      const token = glaze.color({ from: '#7a4dbf81', keepAlpha: false });
+      expect(token.resolve().light.alpha).toBe(1);
+    });
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('keepAlpha: true');
+  });
+
+  it('round-trips through export and colorFrom without a warning', () => {
+    const token = glaze.color({ from: '#7a4dbf80', keepAlpha: true });
+    const data = token.export();
+    expect(data.form).toBe('value');
+    if (data.form !== 'value') return;
+    expect(data.input).toBe('#7a4dbf80');
+    expect(data.overrides?.keepAlpha).toBe(true);
+    expect(data.overrides?.opacity).toBeUndefined();
+
+    let restored: GlazeColorToken | undefined;
+    expect(
+      warningsOf(() => {
+        restored = glaze.colorFrom(JSON.parse(JSON.stringify(data)));
+      }),
+    ).toEqual([]);
+    expect(restored!.resolve()).toEqual(token.resolve());
+  });
+
+  it('warns that the kept alpha makes a contrast floor unpredictable', () => {
+    const warnings = warningsOf(() =>
+      glaze
+        .color({ from: '#7a4dbf80', keepAlpha: true, contrast: 'AA' })
+        .resolve(),
+    );
+    expect(warnings.join('\n')).toMatch(/both "contrast" and "opacity"/);
+  });
+});
+
+describe('glaze.color backdrop', () => {
+  /** WCAG ratio of `fg` on `bg`, from their exact oklch() strings. */
+  function wcagOf(fg: ResolvedColorVariant, bg: ResolvedColorVariant): number {
+    return glaze.contrast(glaze.format(fg), glaze.format(bg)).wcag;
+  }
+
+  const fill = () =>
+    glaze.color({ from: 'rgb(220 38 38 / 0.3)', keepAlpha: true });
+
+  it('solves contrast against the base painted over the backdrop', () => {
+    const page = glaze.color('#ffffff');
+    const text = glaze.color({
+      from: '#ffffff',
+      base: fill(),
+      backdrop: page,
+      contrast: 'AA',
+    });
+    const resolvedFill = fill().resolve();
+    const resolvedPage = page.resolve();
+    for (const scheme of SCHEMES) {
+      const painted = glaze.composite(
+        resolvedFill[scheme],
+        resolvedPage[scheme],
+      );
+      expect(wcagOf(text.resolve()[scheme], painted)).toBeGreaterThan(4.5);
+    }
+  });
+
+  it('fixes the pair that the opaque reading of the base gets wrong', () => {
+    const blind = glaze.color({
+      from: '#ffffff',
+      base: fill(),
+      contrast: 'AA',
+    });
+    const painted = glaze.composite(
+      fill().resolve().light,
+      glaze.color('#ffffff').resolve().light,
+    );
+    // Measured as if opaque, white text passes on the red; painted over the
+    // page, the fill is a light pink and white text on it does not.
+    expect(wcagOf(blind.resolve().light, painted)).toBeLessThan(4.5);
+  });
+
+  it('adapts a raw backdrop value like a raw base', () => {
+    const withRaw = glaze.color({
+      from: '#ffffff',
+      base: fill(),
+      backdrop: '#ffffff',
+      contrast: 'AA',
+    });
+    const withToken = glaze.color({
+      from: '#ffffff',
+      base: fill(),
+      backdrop: glaze.color('#ffffff'),
+      contrast: 'AA',
+    });
+    expect(withRaw.resolve()).toEqual(withToken.resolve());
+    expect(withRaw.resolve().dark.t).not.toBe(withRaw.resolve().light.t);
+  });
+
+  it('leaves a token with an opaque base exactly as it was', () => {
+    const base = glaze.color('#7a4dbf');
+    const input = {
+      from: '#f4f1ea',
+      base,
+      contrast: 'AA',
+      tone: '+40',
+    } as const;
+    expect(glaze.color({ ...input, backdrop: '#000000' }).resolve()).toEqual(
+      glaze.color(input).resolve(),
+    );
+  });
+
+  it('steps a relative tone from the painted base', () => {
+    const page = glaze.color('#ffffff');
+    const text = glaze.color({
+      from: '#ffffff',
+      base: fill(),
+      backdrop: page,
+      tone: '+0',
+    });
+    const painted = glaze.composite(
+      fill().resolve().light,
+      page.resolve().light,
+    );
+    expect(text.resolve().light.t).toBeCloseTo(painted.t, 9);
+  });
+
+  it('works on the structured form', () => {
+    const text = glaze.color({
+      hue: 0,
+      saturation: 0,
+      tone: 100,
+      base: fill(),
+      backdrop: '#ffffff',
+      contrast: 'AA',
+    });
+    const painted = glaze.composite(
+      fill().resolve().light,
+      glaze.color('#ffffff').resolve().light,
+    );
+    expect(wcagOf(text.resolve().light, painted)).toBeGreaterThan(4.5);
+  });
+
+  it('round-trips through export and colorFrom', () => {
+    const text = glaze.color({
+      from: '#ffffff',
+      base: fill(),
+      backdrop: '#ffffff',
+      contrast: 'AA',
+    });
+    const data = text.export();
+    if (data.form !== 'value') throw new Error('expected the value form');
+    expect(data.overrides?.backdrop).toMatchObject({
+      kind: 'color',
+      form: 'value',
+      input: '#ffffff',
+    });
+    const restored = glaze.colorFrom(JSON.parse(JSON.stringify(data)));
+    expect(restored.resolve()).toEqual(text.resolve());
+
+    const structured = glaze.color({
+      hue: 0,
+      saturation: 0,
+      tone: 100,
+      base: fill(),
+      backdrop: '#ffffff',
+      contrast: 'AA',
+    });
+    expect(
+      glaze
+        .colorFrom(JSON.parse(JSON.stringify(structured.export())))
+        .resolve(),
+    ).toEqual(structured.resolve());
+  });
+
+  it('throws without a base', () => {
+    expect(() => glaze.color({ from: '#fff', backdrop: '#000' })).toThrow(
+      GlazeError,
+    );
+    expect(() =>
+      glaze.color({ hue: 0, saturation: 0, tone: 50, backdrop: '#000' }),
+    ).toThrow(/"backdrop" needs a "base"/);
   });
 });

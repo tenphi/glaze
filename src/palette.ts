@@ -20,6 +20,7 @@
  * (wired as `glaze.paletteFrom`).
  */
 
+import { GlazeError } from './errors';
 import {
   assertSplitHueFormat,
   claimHueVars,
@@ -100,7 +101,7 @@ function validatePrimaryTheme(
 ): void {
   if (primary !== undefined && !(primary in themes)) {
     const available = Object.keys(themes).join(', ');
-    throw new Error(
+    throw new GlazeError(
       `glaze: primary theme "${primary}" not found in palette. Available: ${available}.`,
     );
   }
@@ -280,7 +281,7 @@ export function createThemeFromExport(
   fallbackVersion?: unknown,
 ): GlazeTheme {
   if (data === null || typeof data !== 'object') {
-    throw new Error(
+    throw new GlazeError(
       `${factory}: expected an object from theme.export(), got ${data === null ? 'null' : typeof data}.`,
     );
   }
@@ -288,13 +289,13 @@ export function createThemeFromExport(
   assertExportVersion(data, factory);
   assertNoLegacyShadows(data, factory, fallbackVersion);
   if (typeof data.hue !== 'number' || typeof data.saturation !== 'number') {
-    throw new Error(
+    throw new GlazeError(
       `${factory}: expected numeric "hue" and "saturation" fields.`,
     );
   }
   for (const field of ['darkHue', 'darkSaturation'] as const) {
     if (data[field] !== undefined && typeof data[field] !== 'number') {
-      throw new Error(
+      throw new GlazeError(
         `${factory}: expected "${field}" to be a number when present (got ${JSON.stringify(data[field])}).`,
       );
     }
@@ -318,14 +319,14 @@ export function createPaletteFromExport(
   data: GlazePaletteExport,
 ): GlazePalette {
   if (data === null || typeof data !== 'object') {
-    throw new Error(
+    throw new GlazeError(
       `glaze.paletteFrom: expected an object from palette.export(), got ${data === null ? 'null' : typeof data}.`,
     );
   }
   assertExportKind(data, 'palette', 'glaze.paletteFrom');
   assertExportVersion(data, 'glaze.paletteFrom');
   if (data.themes === null || typeof data.themes !== 'object') {
-    throw new Error(
+    throw new GlazeError(
       `glaze.paletteFrom: expected a "themes" object map of theme exports.`,
     );
   }

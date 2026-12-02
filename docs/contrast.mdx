@@ -592,6 +592,11 @@ shows through. For a translucent color with a floor, use a
 [transparent mix](./mixes.mdx#transparent-mix), whose solver models the
 browser's compositing.
 
+A translucent *base* is the other side of the same problem: text on a 30% fill
+sits on the fill painted over the page, not on the fill. A standalone token
+solves against that painted color when you give it the page as a
+[`backdrop`](./reference/color-tokens.md#translucent-bases).
+
 ## Literal colors with a floor
 
 A [`from`](./reference/color-definitions.md#from) color reproduces an exact value in

@@ -35,7 +35,7 @@ contrast floor.
 - **Light + Dark + High-Contrast** — all schemes from one definition
 - **Manual contrast level** — put your normal palette on a `0–100` slider between itself and the high-contrast one; every level in between is solved, not approximated, and the high-contrast tier stays available on top
 - **Per-color hue override** — absolute or relative hue shifts within a theme
-- **Multi-format output** — native `rgb`, `hsl`, and `oklch`, plus
+- **Multi-format output** — native `rgb`, `hsl`, `oklch`, and hex, plus
   [Tasty](https://tasty.style)-compatible `okhsl` and `okhst`
 - **CSS custom properties export** — ready-to-use `--var: value;` declarations per scheme
 - **W3C DTCG export** — spec-conformant `.tokens.json` (2025.10) for Figma, Tokens Studio, Style Dictionary, and every DTCG tool
@@ -184,10 +184,11 @@ a project that depends on Glaze gets it on install:
   `harness/docs/llms.txt`: examples as code, with tables of what they resolve
   to in all four schemes;
 - the `glaze-theme` skill, for creating and changing themes and palettes;
-- three tools: `glaze:inspect` resolves a theme or palette in all four schemes and
+- four tools: `glaze:inspect` resolves a theme or palette in all four schemes and
   checks every contrast floor (`--color` and `--theme` narrow a large palette),
   `glaze:color` resolves one color and its contrast on a base without a theme
-  file, and `glaze:contrast` measures two colors.
+  file, `glaze:contrast` measures two colors, and `glaze:audit` finds color math
+  written by hand and names the Glaze API that replaces it.
 
 The tools measure with `@tenphi/glaze/harness/measure`, a public module you can
 build your own tools on. See the

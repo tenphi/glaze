@@ -20,6 +20,7 @@
  * (`css()` only) each color's value property share one namespace.
  */
 
+import { GlazeError } from './errors';
 import { parseRelativeOrAbsolute } from './hc-pair';
 import { isLightingDef, isMixDef } from './lighting';
 import type {
@@ -53,7 +54,7 @@ export function assertSplitHueFormat(
   format: GlazeColorFormat,
 ): void {
   if (splitHue && format !== 'oklch') {
-    throw new Error(
+    throw new GlazeError(
       `glaze: splitHue requires format 'oklch' (got '${format}'). ` +
         `Use format: 'oklch' or drop splitHue.`,
     );
@@ -386,7 +387,7 @@ function claim(
   }
   if (held.label === owner.label) return;
   const fix = held.value || owner.value ? labels.valueFix : labels.fix;
-  throw new Error(
+  throw new GlazeError(
     `glaze: splitHue would declare "${prop}" twice: for ${held.label} and ` +
       `for ${owner.label}. One would silently override the other. ${fix}`,
   );

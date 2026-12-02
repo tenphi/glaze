@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "glaze",
-  "description": "Glaze color themes: the docs, a skill for creating and changing themes, and tools that resolve a theme and check its contrast",
+  "description": "Glaze color themes: the docs, a skill for creating and changing themes, and tools that resolve a theme, check its contrast and find color math written by hand",
   "homepage": "https://glaze.tenphi.me",
   "repository": "https://github.com/tenphi/glaze",
   "keywords": ["glaze", "color", "theme", "contrast", "wcag", "apca"],
@@ -16,12 +16,17 @@
         },
         "color": {
           "file": "./dev.harnesspm/scripts/color.mjs",
-          "description": "Resolve one color without a theme: its values and tone in light, dark and high contrast, and its contrast on a --base",
+          "description": "Resolve one color without a theme: its values and tone in light, dark and high contrast, and its contrast on a --base (over a --backdrop when the base is translucent)",
           "allow": true
         },
         "contrast": {
           "file": "./dev.harnesspm/scripts/contrast.mjs",
           "description": "Measure the WCAG and APCA contrast of a text color on a background",
+          "allow": true
+        },
+        "audit": {
+          "file": "./dev.harnesspm/scripts/audit.mjs",
+          "description": "Find color math written by hand (luminance, WCAG ratios, sRGB gamma, compositing, hex, color regexes) in files or folders, and name the Glaze API that replaces each",
           "allow": true
         }
       }

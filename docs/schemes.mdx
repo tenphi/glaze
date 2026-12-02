@@ -97,8 +97,11 @@ A window takes three forms:
   tone transfer.
 
 Set windows globally with `glaze.configure()` or per theme or token with a
-config override (`glaze(280, 80, { darkTone: [10, 98] })`). The defaults and
-every field are listed in [Configuration](./reference/configuration.md#tone-windows).
+config override (`glaze(280, 80, { darkTone: [10, 98] })`). To move one end
+only, write it as an object: `{ darkTone: { hi: 100 } }` keeps the global `lo`,
+and keeps following it ([partial windows](./reference/configuration.md#partial-windows)).
+The defaults and every field are listed in
+[Configuration](./reference/configuration.md#tone-windows).
 
 Some colors skip a window:
 

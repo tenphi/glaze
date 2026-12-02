@@ -52,6 +52,7 @@
  * re-reading the global singleton mid-resolve.
  */
 
+import { GlazeError } from './errors';
 import {
   compositeOverGamma,
   okhslToLinearSrgb,
@@ -832,7 +833,7 @@ function resolveDependentColor(
   const baseName = def.base!;
   const baseResolved = ctx.resolved.get(baseName);
   if (!baseResolved) {
-    throw new Error(
+    throw new GlazeError(
       `glaze: base "${baseName}" not yet resolved for "${name}".`,
     );
   }

@@ -41,7 +41,7 @@ export const WCAG_PRESETS = {
   'AAA-large': 4.5,
 };
 
-/** Output formats besides hex, as `glaze.format()` names them. */
+/** Every format the tools print, as `glaze.format()` names them. */
 export const FORMATS = ['hex', 'okhsl', 'okhst', 'rgb', 'hsl', 'oklch'];
 
 const isLighting = (def) => def?.type === 'shadow' || def?.type === 'glow';
@@ -67,19 +67,9 @@ function score(g, metric, yColor, yBase, polarity) {
   );
 }
 
-/** A variant as hex (with an alpha byte when translucent) or in a Glaze format. */
+/** A variant in a `glaze.format()` format: hex by default (with an alpha byte when translucent). */
 export function formatVariant(g, variant, format = 'hex', pastel = false) {
-  if (format !== 'hex')
-    return g.glaze.format(variant, format, variant.pastel ?? pastel);
-  const { h, s, l } = g.variantToOkhsl(variant);
-  const hex = g.srgbToHex(g.okhslToSrgb(h, s, l, variant.pastel ?? pastel));
-  if (variant.alpha >= 1) return hex;
-  return (
-    hex +
-    Math.round(variant.alpha * 255)
-      .toString(16)
-      .padStart(2, '0')
-  );
+  return g.glaze.format(variant, format, variant.pastel ?? pastel);
 }
 
 /**
@@ -302,38 +292,59 @@ function withOverrides(input, overrides) {
  * hue, saturation and tone. With a base, each scheme is measured against the
  * base in that scheme, with WCAG and APCA (APCA polarity from the color's
  * role, `'text'` unless the input sets one). A `contrast` floor gets a verdict
- * in its own metric.
+ * in its own metric. A translucent base is measured as painted over the
+ * backdrop (`painted`), or not at all without one (`translucent: true`).
  *
  * `input` is a token or anything `glaze.color()` takes. For an input that is
- * not a token, `base` (a token, or anything `glaze.color()` takes) and
- * `contrast` replace the input's own.
+ * not a token, `base` and `backdrop` (each a token, or anything
+ * `glaze.color()` takes, wrapped as `glaze.color()` wraps it) and `contrast`
+ * replace the input's own. A translucent base keeps its alpha as a token or as
+ * `{ from, keepAlpha: true }`; a raw string's alpha is dropped, as in the
+ * library.
  *
  * @returns {InspectedColorToken}
  */
 export function inspectColor(
   g,
   input,
-  { base, contrast, format = 'hex' } = {},
+  { base, backdrop, contrast, format = 'hex' } = {},
 ) {
-  if (isToken(input) && (base !== undefined || contrast !== undefined)) {
+  if (
+    isToken(input) &&
+    (base !== undefined || backdrop !== undefined || contrast !== undefined)
+  ) {
     throw new Error(
-      'a glaze.color() token already has its base and contrast: pass its input instead',
+      'a glaze.color() token already has its base, backdrop and contrast: pass its input instead',
     );
   }
   const given =
     base === undefined || isToken(base) ? base : g.glaze.color(base);
+  const givenBackdrop =
+    backdrop === undefined || isToken(backdrop)
+      ? backdrop
+      : g.glaze.color(backdrop);
   const token = isToken(input)
     ? input
-    : g.glaze.color(withOverrides(input, { base: given, contrast }));
+    : g.glaze.color(
+        withOverrides(input, {
+          base: given,
+          backdrop: givenBackdrop,
+          contrast,
+        }),
+      );
   const exported = token.export();
   const fields =
     exported.form === 'value' ? (exported.overrides ?? {}) : exported.input;
-  // A base the input brought along is measured as its snapshot rehydrates.
-  const baseToken =
-    given ??
-    (fields.base === undefined ? undefined : g.glaze.colorFrom(fields.base));
+  // A base or backdrop the input brought along is measured as its snapshot
+  // rehydrates.
+  const linked = (value, key) =>
+    value ??
+    (fields[key] === undefined ? undefined : g.glaze.colorFrom(fields[key]));
+  const baseToken = linked(given, 'base');
+  const backdropToken = linked(givenBackdrop, 'backdrop');
   const resolved = token.resolve();
   const baseResolved = baseToken?.resolve();
+  const backdropResolved = backdropToken?.resolve();
   const role = g.normalizeRole(fields.role) ?? 'text';
   const polarity = g.roleToPolarity(role);
   const config = exported.config ?? {};
@@ -359,9 +370,15 @@ export function inspectColor(
       tone: v.t * 100,
       alpha: v.alpha,
     };
-    const b = baseResolved?.[scheme.key];
-    if (b) {
-      entry.base = formatVariant(g, b, format, pastel);
+    const given = baseResolved?.[scheme.key];
+    if (given) {
+      entry.base = formatVariant(g, given, format, pastel);
+      // What the browser paints under the color: the base over its backdrop.
+      const b =
+        given.alpha < 1 && backdropResolved
+          ? g.glaze.composite(given, backdropResolved[scheme.key])
+          : given;
+      if (b !== given) entry.painted = formatVariant(g, b, format, pastel);
       const spec = specAt(scheme.highContrast ? 100 : level);
       if (v.alpha < 1 || b.alpha < 1) {
         entry.translucent = true;
@@ -400,16 +417,7 @@ export function parseColor(g, value) {
 
 /** WCAG ratio and APCA Lc of text on a background, with the presets each passes. */
 export function measurePair(g, text, background) {
-  const t = linearOf(g, parseColor(g, text), false);
-  const b = linearOf(g, parseColor(g, background), false);
-  const wcag = g.contrastRatioFromLuminance(
-    g.gamutClampedLuminance(t),
-    g.gamutClampedLuminance(b),
-  );
-  const apca = g.apcaContrast(
-    g.apcaLuminanceFromLinearRgb(t),
-    g.apcaLuminanceFromLinearRgb(b),
-  );
+  const { wcag, apca } = g.glaze.contrast(text, background);
   return {
     text,
     background,

@@ -19,11 +19,11 @@ The package ships ESM and CommonJS with full type declarations and has no runtim
 | [Themes](./theme.md) | `glaze()`, `fromHex` / `fromRgb` / `themeFrom`, theme properties and methods, `extend`, `resolve`, `export`. |
 | [Color definitions](./color-definitions.md) | The `ColorDef` union: regular, shadow, glow, and mix colors, every field, and a glow's HDR value. |
 | [Contrast and high contrast](./contrast.md) | `HCPair`, `ContrastSpec`, WCAG and APCA presets, high-contrast escalation, the manual contrast level. |
-| [Color tokens](./color-tokens.md) | Standalone `glaze.color()` tokens, their methods, and `glaze.colorFrom()`. |
+| [Color tokens](./color-tokens.md) | Standalone `glaze.color()` tokens, their methods, `glaze.colorFrom()`, and `glaze.isColor()`. |
 | [Palettes](./palette.md) | `glaze.palette()`, prefixes, collisions, the primary alias, `glaze.paletteFrom()`. |
 | [Output formats](./output.md) | Every output method and option, color formats, output modes, state aliases, `splitHue`, HDR output. |
-| [Configuration](./configuration.md) | `glaze.configure()` and every `GlazeConfig` field, per-instance overrides, validation, warnings. |
-| [Utilities](./utilities.md) | `glaze.format` / `glaze.formatHdr`, the HDR channel helpers, standalone `glaze.shadow` / `glaze.glow`, color math, tone utilities, the contrast solver, role helpers, guards, and the measuring module (`@tenphi/glaze/harness/measure`). |
+| [Configuration](./configuration.md) | `glaze.configure()` and every `GlazeConfig` field, per-instance overrides, validation and `GlazeError`, warnings. |
+| [Utilities](./utilities.md) | `glaze.format` / `glaze.formatHdr`, `glaze.contrast`, `glaze.composite`, the HDR channel helpers, standalone `glaze.shadow` / `glaze.glow`, color math, tone utilities, the contrast solver, role helpers, guards, and the measuring module (`@tenphi/glaze/harness/measure`). |
 
 ## `glaze` and its statics
 
@@ -45,6 +45,9 @@ The package ships ESM and CommonJS with full type declarations and has no runtim
 | `glaze.glow(input)` | `ResolvedColorVariant` | [Utilities](./utilities.md#glazeshadowinput--glazeglowinput) |
 | `glaze.format(variant, format?, pastel?)` | `string` | [Utilities](./utilities.md#glazeformatvariant-format-pastel) |
 | `glaze.formatHdr(variant, hdrFormat?)` | `string \| undefined` | [Utilities](./utilities.md#glazeformathdrvariant-hdrformat) |
+| `glaze.contrast(text, background)` | `GlazeContrastResult` | [Utilities](./utilities.md#glazecontrasttext-background) |
+| `glaze.composite(top, bottom)` | `ResolvedColorVariant` | [Utilities](./utilities.md#glazecompositetop-bottom) |
+| `glaze.isColor(value)` | `value is GlazeColorValue` | [Color tokens](./color-tokens.md#glazeiscolorvalue) |
 | `glaze.configure(config)` | `void` | [Configuration](./configuration.md#glazeconfigureconfig) |
 | `glaze.getConfig()` | `GlazeConfigResolved` | [Configuration](./configuration.md#glazegetconfig) |
 | `glaze.resetConfig()` | `void` | [Configuration](./configuration.md#global-config) |
@@ -70,6 +73,7 @@ One subpath has its own exports: `@tenphi/glaze/harness/measure`, the measuring 
 | Export | Kind | Documented in |
 | --- | --- | --- |
 | `glaze` | Function | This page |
+| `GlazeError` | Class: every error Glaze throws | [Configuration](./configuration.md#glazeerror) |
 | `GLAZE_EXPORT_VERSION` | Constant (`2`) | [Authoring snapshots](#authoring-snapshots-and-versioning) |
 | `isThemeExport`, `isColorTokenExport`, `isPaletteExport` | Type guards (same functions as the `glaze.*` statics) | [Authoring snapshots](#authoring-snapshots-and-versioning) |
 | `assertNativeFormat`, `assertAllPastel` | Export guards | [Utilities](./utilities.md#export-guards); where they apply: [Color formats](./output.md#color-formats) (`assertNativeFormat`), [`splitHue` requirements](./output.md#requirements) (`assertAllPastel`) |
@@ -95,8 +99,9 @@ All public types are exported with `import type`.
 | Tone and adaptation | `ToneValue`, `RelativeValue`, `ExtremeValue`, `AdaptationMode` | [Color definitions](./color-definitions.md), [Configuration](./configuration.md) |
 | Roles | `Role`, `RoleInput`, `Polarity` | [Color definitions](./color-definitions.md), [Utilities](./utilities.md) |
 | Contrast | `HCPair`, `MinContrast`, `ContrastSpec`, `ContrastPreset`, `ApcaPreset` | [Contrast and high contrast](./contrast.md) |
+| Measuring a pair | `GlazeContrastResult` | [Utilities](./utilities.md#glazecontrasttext-background) |
 | Contrast solver | `ResolvedContrast`, `FindToneForContrastOptions`, `FindToneForContrastResult`, `FindValueForMixContrastOptions`, `FindValueForMixContrastResult` | [Utilities](./utilities.md) |
-| Configuration | `GlazeConfig`, `GlazeConfigOverride`, `GlazeConfigResolved`, `ToneWindow` | [Configuration](./configuration.md) |
+| Configuration | `GlazeConfig`, `GlazeConfigOverride`, `GlazeConfigResolved`, `ToneWindow`, `ToneWindowInput` | [Configuration](./configuration.md) |
 | Color values | `GlazeColorValue`, `HexColor`, `OkhslColor`, `OkhstColor`, `RgbColor`, `OklchColor` | [Color tokens](./color-tokens.md) |
 | Color tokens | `GlazeColorToken`, `GlazeColorInput`, `GlazeFromInput`, `GlazeColorOverrides`, `GlazeColorCssOptions`, `GlazeColorTailwindOptions`, `GlazeColorDtcgResult`, `GlazeColorDtcgResolverOptions`, `GlazeColorTokenExport`, `GlazeColorInputExport`, `GlazeColorOverridesExport` | [Color tokens](./color-tokens.md) |
 | Standalone shadow and glow | `GlazeLightingInput`, `GlazeShadowInput`, `GlazeGlowInput` | [Utilities](./utilities.md) |
@@ -106,7 +111,7 @@ All public types are exported with `import type`.
 | DTCG HDR extension | `GlazeDtcgExtensions`, `GlazeDtcgHdr` | [Output formats](./output.md#dtcg-extensions) |
 | DTCG resolver | `GlazeDtcgResolverOptions`, `GlazeDtcgResolverContextNames`, `GlazeDtcgResolverDocument`, `DtcgResolverSet`, `DtcgResolverModifier`, `DtcgResolverRef`, `DtcgTokenTree` | [Output formats](./output.md#dtcgresolveroptions) |
 | `splitHue` planning | `HuePlan`, `HueDeclaration`, `ChannelCtx` | [Output formats](./output.md#planning-types) |
-| Snapshots | `GlazeExportKind`, `GlazeExportVersion` | [Authoring snapshots](#authoring-snapshots-and-versioning) |
+| Snapshots | `GlazeExportKind`, `GlazeExportVersion`, `GlazeConfigSnapshot` | [Authoring snapshots](#authoring-snapshots-and-versioning) |
 
 ## Conventions
 

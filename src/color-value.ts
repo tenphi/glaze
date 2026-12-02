@@ -5,15 +5,24 @@
  * land here and come out as OKHSL. Split out of `color-token.ts` so both
  * consumers can reach it without an import cycle: standalone `glaze.color()`
  * tokens build on it, and the resolver needs it for a theme color's `from`. It
- * depends on nothing but the color math, which is what keeps that true.
+ * depends on nothing but the color math, `okhst.ts`, `hc-pair.ts`'s
+ * `showValue` and `errors.ts`, which is what keeps that true.
+ *
+ * A string's alpha component is dropped unread, with a warning
+ * (`extractOkhslFromValue`); `readColorValue` keeps it instead, read as
+ * strictly as the other components (`keepAlpha`); `isColorValue` behind
+ * `glaze.isColor` accepts what `glaze.color()` accepts, without throwing or
+ * warning.
  */
 
+import { GlazeError } from './errors';
 import {
   hslToSrgb,
   oklabToOkhsl,
   parseHexAlpha,
   srgbToOkhsl,
 } from './okhsl-color-math';
+import { showValue } from './hc-pair';
 import { okhstToOkhsl } from './okhst';
 import type {
   GlazeColorValue,
@@ -56,7 +65,7 @@ function readComponent(
   const scale = m ? units[m[2].toLowerCase()] : undefined;
   const value = m ? parseFloat(m[1]) * (scale ?? NaN) : NaN;
   if (!Number.isFinite(value)) {
-    throw new Error(`glaze: invalid component "${raw}" in "${input}".`);
+    throw new GlazeError(`glaze: invalid component "${raw}" in "${input}".`);
   }
   return value;
 }
@@ -78,16 +87,15 @@ function parseHue(raw: string, input: string): number {
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 
 /**
- * Split the body of a CSS color function into its components and detect
- * whether an alpha channel was present.
+ * Split the body of a CSS color function into its components and its alpha
+ * component, when it has one.
  *
  * Handles both modern slash syntax (`R G B / A` or `R, G, B / A`) and
- * legacy comma syntax (`R, G, B, A`). The alpha value itself is discarded
- * by the caller, with a warning: translucency is a color's `opacity` field.
+ * legacy comma syntax (`R, G, B, A`).
  */
 function splitColorBody(body: string): {
   components: string[];
-  hadAlpha: boolean;
+  alpha?: string;
 } {
   const slashIdx = body.indexOf('/');
   if (slashIdx !== -1) {
@@ -96,16 +104,16 @@ function splitColorBody(body: string): {
       .trim()
       .split(/[\s,]+/)
       .filter(Boolean);
-    const hadAlpha = body.slice(slashIdx + 1).trim().length > 0;
-    return { components, hadAlpha };
+    const alpha = body.slice(slashIdx + 1).trim();
+    return alpha.length > 0 ? { components, alpha } : { components };
   }
 
   const components = body.split(/[\s,]+/).filter(Boolean);
   if (components.length === 4) {
-    components.pop();
-    return { components, hadAlpha: true };
+    const alpha = components.pop();
+    return { components, alpha };
   }
-  return { components, hadAlpha: false };
+  return { components };
 }
 
 /** Inputs already warned about, so a re-parsed `from` warns once. */
@@ -116,32 +124,92 @@ function warnDroppedAlpha(input: string): void {
   if (warnedAlpha.size >= 256) warnedAlpha.clear();
   warnedAlpha.add(input);
   console.warn(
-    `glaze: alpha component dropped from "${input}"; use the color's \`opacity\` (or a transparent mix) for translucency.`,
+    `glaze: alpha component dropped from "${input}"; use the color's \`opacity\`, glaze.color({ from, keepAlpha: true }), or a transparent mix for translucency.`,
   );
 }
 
-export function parseColorString(input: string): OkhslColor {
+/**
+ * A color string read without its alpha: its OKHSL color, plus the alpha
+ * component as written, when it has one (a hex alpha already as 0–1). The
+ * alpha is read only by a caller that keeps it.
+ */
+interface ColorStringParts {
+  color: OkhslColor;
+  alpha?: number | string;
+}
+
+/**
+ * Split a color string into its color and its alpha component, as written.
+ * Every color component is read strictly; the alpha is not read at all, so a
+ * string whose alpha is unreadable still parses, as it did before alpha could
+ * be kept.
+ */
+function readColorStringParts(input: string): ColorStringParts {
   if (input.startsWith('#')) {
     const parsed = parseHexAlpha(input);
-    if (!parsed) throw new Error(`glaze: invalid hex color "${input}".`);
-    if (parsed.alpha !== undefined) warnDroppedAlpha(input);
+    if (!parsed) throw new GlazeError(`glaze: invalid hex color "${input}".`);
     const [h, s, l] = srgbToOkhsl(parsed.rgb);
-    return { h, s, l };
+    const color = { h, s, l };
+    return parsed.alpha === undefined
+      ? { color }
+      : { color, alpha: parsed.alpha };
   }
 
   const m = input.match(COLOR_FN_RE);
   if (!m) {
-    throw new Error(`glaze: unsupported color string "${input}".`);
+    throw new GlazeError(`glaze: unsupported color string "${input}".`);
   }
 
-  const fn = m[1].toLowerCase();
-  const { components, hadAlpha } = splitColorBody(m[2].trim());
-
-  if (hadAlpha) warnDroppedAlpha(input);
+  const { components, alpha } = splitColorBody(m[2].trim());
   if (components.length !== 3) {
-    throw new Error(`glaze: expected 3 components in "${input}".`);
+    throw new GlazeError(`glaze: expected 3 components in "${input}".`);
   }
+  const color = readColorComponents(m[1].toLowerCase(), components, input);
+  return alpha === undefined ? { color } : { color, alpha };
+}
 
+/**
+ * A color read from a value: its OKHSL color, plus the alpha a string gave it
+ * (0–1), when it gave one. Value objects have no alpha.
+ */
+export interface ReadColor {
+  color: OkhslColor;
+  alpha?: number;
+}
+
+/**
+ * Parse a color string and keep its alpha, with no warning. The alpha is read
+ * as strictly as the other components: a number (0–1) or a percentage,
+ * clamped as CSS clamps it, or `none` (0); anything else throws.
+ */
+export function readColorString(input: string): ReadColor {
+  const { color, alpha } = readColorStringParts(input);
+  if (alpha === undefined) return { color };
+  return {
+    color,
+    alpha:
+      typeof alpha === 'number'
+        ? alpha
+        : clamp01(parseNumberOrPercent(alpha, 1, input)),
+  };
+}
+
+/**
+ * Parse a color string. An alpha component is dropped unread, with a warning
+ * once per string: a color's translucency is its `opacity`.
+ */
+export function parseColorString(input: string): OkhslColor {
+  const { color, alpha } = readColorStringParts(input);
+  if (alpha !== undefined) warnDroppedAlpha(input);
+  return color;
+}
+
+/** A color function's three components, read as its function reads them. */
+function readColorComponents(
+  fn: string,
+  components: string[],
+  input: string,
+): OkhslColor {
   // Out-of-range values clamp, as CSS clamps them at parse time: a channel
   // past 255, a lightness past 100%, a negative chroma.
   const [c0, c1, c2] = components;
@@ -186,7 +254,7 @@ export function parseColorString(input: string): OkhslColor {
       return { h, s, l };
     }
   }
-  throw new Error(`glaze: unsupported color function "${fn}".`);
+  throw new GlazeError(`glaze: unsupported color function "${fn}".`);
 }
 
 // ============================================================================
@@ -200,11 +268,13 @@ export function parseColorString(input: string): OkhslColor {
 export function validateOkhslColor(value: OkhslColor): void {
   const { h, s, l } = value;
   if (!Number.isFinite(h) || !Number.isFinite(s) || !Number.isFinite(l)) {
-    throw new Error('glaze.color: OkhslColor h/s/l must be finite numbers.');
+    throw new GlazeError(
+      'glaze.color: OkhslColor h/s/l must be finite numbers.',
+    );
   }
   assertNonNegative('OkhslColor', { s, l });
   if (s > 1.5 || l > 1.5) {
-    throw new Error(
+    throw new GlazeError(
       'glaze.color: OkhslColor s/l must be in 0–1 range. Did you mean the structured form { hue, saturation, tone } (which uses 0–100)?',
     );
   }
@@ -214,7 +284,7 @@ export function validateOkhslColor(value: OkhslColor): void {
 function assertNonNegative(kind: string, fields: Record<string, number>): void {
   for (const [key, n] of Object.entries(fields)) {
     if (n < 0) {
-      throw new Error(
+      throw new GlazeError(
         `glaze.color: ${kind} ${key} must be 0 or more (got ${n}).`,
       );
     }
@@ -226,7 +296,7 @@ export function validateRgbColor(value: RgbColor): void {
   for (const key of ['r', 'g', 'b'] as const) {
     const n = value[key];
     if (!Number.isFinite(n) || n < 0 || n > 255) {
-      throw new Error(
+      throw new GlazeError(
         `glaze.color: RgbColor ${key} must be a finite number in 0–255 (got ${n}).`,
       );
     }
@@ -237,11 +307,13 @@ export function validateRgbColor(value: RgbColor): void {
 export function validateOklchColor(value: OklchColor): void {
   const { l, c, h } = value;
   if (!Number.isFinite(l) || !Number.isFinite(c) || !Number.isFinite(h)) {
-    throw new Error('glaze.color: OklchColor l/c/h must be finite numbers.');
+    throw new GlazeError(
+      'glaze.color: OklchColor l/c/h must be finite numbers.',
+    );
   }
   assertNonNegative('OklchColor', { l, c });
   if (l > 1.5 || c > 1.5) {
-    throw new Error(
+    throw new GlazeError(
       'glaze.color: OklchColor l/c must be in 0–1 range (matching oklch() strings).',
     );
   }
@@ -292,11 +364,13 @@ export function isOkhstColorObject(value: object): value is OkhstColor {
 export function validateOkhstColor(value: OkhstColor): void {
   const { h, s, t } = value;
   if (!Number.isFinite(h) || !Number.isFinite(s) || !Number.isFinite(t)) {
-    throw new Error('glaze.color: OkhstColor h/s/t must be finite numbers.');
+    throw new GlazeError(
+      'glaze.color: OkhstColor h/s/t must be finite numbers.',
+    );
   }
   assertNonNegative('OkhstColor', { s, t });
   if (s > 1.5 || t > 1.5) {
-    throw new Error(
+    throw new GlazeError(
       'glaze.color: OkhstColor s/t must be in 0–1 range. Did you mean the structured form { hue, saturation, tone } (which uses 0–100)?',
     );
   }
@@ -311,8 +385,42 @@ export function validateOkhstColor(value: OkhstColor): void {
  */
 export function extractOkhslFromValue(value: GlazeColorValue): OkhslColor {
   if (typeof value === 'string') return parseColorString(value);
+  return readColorObject(value);
+}
+
+/**
+ * Read any `GlazeColorValue` like `extractOkhslFromValue`, but keep a string's
+ * alpha instead of warning that it was dropped (`keepAlpha`).
+ */
+export function readColorValue(value: GlazeColorValue): ReadColor {
+  if (typeof value === 'string') return readColorString(value);
+  return { color: readColorObject(value) };
+}
+
+/**
+ * Whether `value` is a `GlazeColorValue` that `glaze.color()` accepts, read as
+ * `glaze.color()` reads it (an alpha component is not read). Never throws and
+ * never warns: any error while reading it, a throwing getter included, means
+ * false.
+ */
+export function isColorValue(value: unknown): value is GlazeColorValue {
+  try {
+    if (typeof value === 'string') readColorStringParts(value);
+    else readColorObject(value as Exclude<GlazeColorValue, string>);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function readColorObject(value: Exclude<GlazeColorValue, string>): OkhslColor {
+  if (typeof value !== 'object' || value === null) {
+    throw new GlazeError(
+      `glaze: a color must be a string or a color object (got ${showValue(value)}).`,
+    );
+  }
   if (Array.isArray(value)) {
-    throw new Error(
+    throw new GlazeError(
       'glaze.color: RGB tuple [r, g, b] is no longer supported — use { r, g, b } instead.',
     );
   }

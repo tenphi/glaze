@@ -77,8 +77,8 @@ The input to `glaze.configure()`. Every field is optional.
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `lightTone` | `ToneWindow` | `[10, 100]` | Light-scheme [tone window](#tone-windows). Bypassed by high-contrast variants and `mode: 'static'` colors; widened by `contrastLevel`. Endpoints clamp to 0–100; an inverted or non-finite window throws. |
-| `darkTone` | `ToneWindow` | `[15, 95]` | Dark-scheme tone window. Same bypasses, widening, and validation. |
+| `lightTone` | `ToneWindowInput` | `[10, 100]` | Light-scheme [tone window](#tone-windows); a [partial one](#partial-windows) merges with the current window. Bypassed by high-contrast variants and `mode: 'static'` colors; widened by `contrastLevel`. Endpoints clamp to 0–100; an inverted or non-finite window throws. |
+| `darkTone` | `ToneWindowInput` | `[15, 95]` | Dark-scheme tone window; a partial one merges with the current window. Same bypasses, widening, and validation. |
 | `darkDesaturation` | `number` | `0.1` | Fraction (0–1) of saturation removed in `dark` and `darkContrast`. Clamps to 0–1; non-finite numbers throw. See [Saturation](#saturation). |
 | `states.dark` | `string` | `'@media(prefers-color-scheme: dark)'` | State key for dark variants in [`tasty()`](./output.md#state-aliases) output. |
 | `states.highContrast` | `string` | `'@media(prefers-contrast: more)'` | State key for high-contrast variants in `tasty()` output. |
@@ -118,6 +118,9 @@ type ToneWindow =
   | [number, number] // [lo, hi]
   | { lo: number; hi: number; eps: number }
   | false;
+
+// What `configure()` and an override take: a whole window, or some fields.
+type ToneWindowInput = ToneWindow | { lo?: number; hi?: number; eps?: number };
 ```
 
 `lo` and `hi` are OKHSL lightness boundaries (0–100). The authored tone scale `0–100` is spread linearly across the tone interval between them.
@@ -125,7 +128,7 @@ type ToneWindow =
 | Form | Meaning |
 | --- | --- |
 | `[lo, hi]` | Boundaries at the reference eps `0.05`. The common form. |
-| `{ lo, hi, eps }` | Boundaries plus a per-scheme render eps. Advanced; see [Reference and render epsilon](../okhst.mdx#reference-and-render-epsilon). |
+| `{ lo, hi, eps }` | Boundaries plus a per-scheme render eps. Advanced; see [Reference and render epsilon](../okhst.mdx#reference-and-render-epsilon). Any field left out comes from the window under it: see [Partial windows](#partial-windows). |
 | `false` | The full range `[0, 100]` at the reference eps. Removes the boundaries, not the tone transfer. |
 
 | Window | Default | Stored tone range |
@@ -138,7 +141,27 @@ type ToneWindow =
 - **`mode: 'static'`** colors skip the window entirely.
 - **Colors seeded with `from`** skip the light window so the light variant reproduces the literal; dark and high contrast still adapt. See [`from`](./color-definitions.md#from).
 
-Windows are validated where they enter: by `configure()` on the spot, and for a per-instance override when the instance resolves. Endpoints must be finite numbers with `lo ≤ hi`, and an object window's `eps` must be a finite number above 0 and at most `1e6` (past that the tone transfer loses precision, and from about `1e15` it renders `NaN`). Anything else throws, `null` included, in `configure()` as in an override (messages under [Errors](#errors)). Endpoints outside 0–100 then clamp into it, keeping the form you wrote: `[-10, 120]` is stored as `[0, 100]`. `lo === hi` is allowed and renders every tone at that one lightness.
+### Partial windows
+
+An object window may set only some of `lo`, `hi` and `eps`. Each field it leaves out comes from the window it overrides:
+
+| Where | The window under it |
+| --- | --- |
+| `glaze.configure()` | The current global window. |
+| A theme, palette theme or token override | The live global window, at every resolve: a later `configure()` still reaches the fields the override left out. |
+| A value-form token's `lightTone` | Its own default, `false` (`[0, 100]`), which keeps the input's light tone. |
+| `extend({ config })` | The parent's override window, else the live global one. |
+| `export(override)` | The instance's override window, else the global one. |
+
+`false` reads as `{ lo: 0, hi: 100 }` and `[lo, hi]` as its two ends, both at the reference eps. An array or `false` always replaces the window whole.
+
+```ts
+// User-picked black flips all the way to white in dark mode, while the dark
+// window's low end keeps following the app's configure({ darkTone }).
+const picked = glaze.color(userColor, { darkTone: { hi: 100 } });
+```
+
+Windows are validated where they enter: by `configure()` on the spot, and for a per-instance override when the instance resolves, after a partial window is merged. Endpoints must be finite numbers with `lo ≤ hi`, and an object window's `eps` must be a finite number above 0 and at most `1e6` (past that the tone transfer loses precision, and from about `1e15` it renders `NaN`). Anything else throws, `null` included, in `configure()` as in an override (messages under [Errors](#errors)). Endpoints outside 0–100 then clamp into it, keeping the form you wrote: `[-10, 120]` is stored as `[0, 100]`. `lo === hi` is allowed and renders every tone at that one lightness.
 
 ## Glow headroom
 
@@ -169,8 +192,8 @@ A `GlazeConfigOverride` overrides resolve-relevant fields for one theme or color
 
 | Field | Type | Falls back to | Description |
 | --- | --- | --- | --- |
-| `lightTone` | `ToneWindow` | global `lightTone` | Light tone window, or `false` for the full range. Validated and clamped like the global one when the instance resolves. |
-| `darkTone` | `ToneWindow` | global `darkTone` | Dark tone window, or `false` for the full range. Validated the same way. |
+| `lightTone` | `ToneWindowInput` | global `lightTone` | Light tone window, or `false` for the full range. A [partial one](#partial-windows) merges with the live global window. Validated and clamped like the global one when the instance resolves. |
+| `darkTone` | `ToneWindowInput` | global `darkTone` | Dark tone window, or `false` for the full range. A partial one merges with the live global window. Validated the same way. |
 | `darkDesaturation` | `number` | global `darkDesaturation` | Dark saturation reduction (0–1). Clamps to 0–1 when the instance resolves; non-finite numbers throw. |
 | `autoFlip` | `boolean` | global `autoFlip` | Default for each color's `autoFlip`. |
 | `inferRole` | `boolean` | global `inferRole` | Name-based role inference. |
@@ -186,8 +209,8 @@ A `GlazeConfigOverride` overrides resolve-relevant fields for one theme or color
 - **Sparse and live.** An instance stores only the fields you set. At resolve time they are merged over the *current* global config, so fields you didn't set keep following `glaze.configure()`.
 - **Copied on creation.** The theme or token copies the override when it is created (and `extend()` copies the child's), so changing the object or array you passed afterwards has no effect. Fields are read by property access, so a class instance with getters, inherited fields, or a proxy works as an override. Validation still waits for the resolve.
 - **Overridden fields are pinned.** A later `configure()` can't change them for this instance.
-- **`extend`** inherits the parent's override and shallow-merges the child's on top.
-- **Export freezes.** `.export(override?)` writes `getConfig() ∪ instance override ∪ override` into the snapshot, and `themeFrom` / `colorFrom` / `paletteFrom` pin that freeze as the restored instance's override. Nested objects (windows, tunings) are replaced wholesale, not merged. `states` and `modes` are never frozen.
+- **`extend`** inherits the parent's override and shallow-merges the child's on top. A [partial window](#partial-windows) merges with the parent's window.
+- **Export freezes.** `.export(override?)` writes `getConfig() ∪ instance override ∪ override` into the snapshot, and `themeFrom` / `colorFrom` / `paletteFrom` pin that freeze as the restored instance's override. Tunings are replaced wholesale, not merged; a partial window merges with the one under it, and the snapshot holds the whole window. `states` and `modes` are never frozen.
 - **`contrastLevel` is frozen only when authored.** A level set on the instance or passed to `.export()` is written to the snapshot; a level inherited from the global config is a live preference and is left out, so a restored theme keeps following the global slider.
 
 ```ts
@@ -315,6 +338,27 @@ Hue isn't mapped. Dark variants re-anchor relative hues to the theme's `darkHue`
 
 Glaze validates a theme's definitions when it resolves — on the first `resolve()` or output call after the definitions change, not when you call `colors()`. Graph errors throw; recoverable numeric bounds are clamped; a physically unreachable target pins to the limit of its search and warns; risky combinations resolve and warn.
 
+### `GlazeError`
+
+Every error Glaze throws is a `GlazeError`, a named export that extends `Error`. A `catch` can tell bad input from a bug without matching the message:
+
+```ts
+import { glaze, GlazeError } from '@tenphi/glaze';
+
+try {
+  token = glaze.color(userInput);
+} catch (error) {
+  if (!(error instanceof GlazeError)) throw error;
+  token = fallback;
+}
+```
+
+- `name` is `'GlazeError'`. Check it when two copies of the package may meet (an ESM and a CommonJS build), where `instanceof` can't see the other copy's class.
+- A wrapped error keeps the original as its `cause`: a theme color's invalid `from` throws a `GlazeError` whose `cause` is the parser's.
+- Input of the wrong JavaScript type at a public entry point, such as `glaze.color(null)`, `glaze.configure(null)` or an unknown `format` name, throws a `GlazeError` too, not a `TypeError`.
+- The [measuring module](./utilities.md#measuring-module) of the agent tools is not the library: its own errors are plain `Error`s.
+- To screen a color without a `try`, use [`glaze.isColor(value)`](./color-tokens.md#glazeiscolorvalue).
+
 ### Errors
 
 | Condition | Message |
@@ -340,7 +384,7 @@ Glaze validates a theme's definitions when it resolves — on the first `resolve
 | Non-finite or non-number `darkDesaturation` (same two places) | `glaze: darkDesaturation must be a finite number 0–1 (got NaN).` |
 | Tone window with `lo` above `hi` (same two places, for `lightTone` or `darkTone`) | `glaze: lightTone lo (90) is above hi (20). A window runs from its dark end to its light end: [lo, hi] with lo ≤ hi, e.g. [20, 90].` |
 | Tone window endpoint that isn't a finite number | `glaze: lightTone lo must be a finite number (got NaN).` |
-| Object tone window whose `eps` isn't a finite number above 0 and at most `1e6` (missing included) | `glaze: lightTone eps must be a finite number above 0 and at most 1e6 (got 0).` |
+| Object tone window whose `eps` isn't a finite number above 0 and at most `1e6` (a missing one comes from the window under it) | `glaze: lightTone eps must be a finite number above 0 and at most 1e6 (got 0).` |
 | Tone window that isn't `[lo, hi]`, `{ lo, hi, eps }`, or `false` (`null` included) | `glaze: lightTone must be [lo, hi], { lo, hi, eps }, or false (got [10]).` |
 | Glow `headroom` that isn't a finite number ≥ 0: in `glowTuning` (same two places), a glow's `tuning` (at resolve), or `glaze.glow()` | `glaze: glowTuning.headroom must be a finite number ≥ 0 — stops above SDR white (got -1).` The prefix names the source (`glow "g" tuning`, `glaze.glow() tuning`), and the value is shown as written: `(got "2")`, `(got [1])`. |
 | `objectInfluence`, `tint`, `reach`, or `hueBleed` set to something other than a finite number, in any tuning | `glaze: shadowTuning.reach must be a finite number (got NaN).` (prefixed like `headroom`) |
@@ -355,7 +399,7 @@ Every place that takes a `GlazeColorValue` — a theme color's `from`, `glaze.co
 | Hex of the wrong length (not 3, 4, 6, or 8 digits) or with non-hex digits | `glaze: invalid hex color "#zzz".` |
 | A string that isn't hex or `rgb()` / `rgba()` / `hsl()` / `hsla()` / `okhsl()` / `okhst()` / `oklch()` (named colors included) | `glaze: unsupported color string "red".` |
 | A color function without exactly 3 components (alpha aside) | `glaze: expected 3 components in "rgb(1 2)".` |
-| A color-function component that isn't a number (or `none`), or has a unit it can't take | `glaze: invalid component "abc" in "hsl(abc 50% 50%)".` |
+| A color-function component that isn't a number (or `none`), or has a unit it can't take (an alpha component only with `keepAlpha`) | `glaze: invalid component "abc" in "hsl(abc 50% 50%)".` |
 | `{ h, s, l }` with a non-finite field | `glaze.color: OkhslColor h/s/l must be finite numbers.` |
 | `{ h, s, l }` with `s` or `l` above 1.5 | `glaze.color: OkhslColor s/l must be in 0–1 range. Did you mean the structured form { hue, saturation, tone } (which uses 0–100)?` |
 | `{ h, s, l }`, `{ h, s, t }`, or `{ l, c, h }` with a 0–1 field below 0 | `glaze.color: OkhslColor s must be 0 or more (got -0.1).` (`OkhstColor` / `OklchColor` likewise) |
@@ -515,10 +559,11 @@ Emitted during validation. For a translucent color with a floor, use a [transpar
 
 ```text
 glaze: alpha component dropped from "#ffffff80"; use the color's
-  `opacity` (or a transparent mix) for translucency.
+  `opacity`, glaze.color({ from, keepAlpha: true }), or a transparent
+  mix for translucency.
 ```
 
-Any color string Glaze parses — a `from` value, a `glaze.color()` value, or a `glaze.shadow()` / `glaze.glow()` input — keeps only its color. Use `opacity` on a regular color, or a transparent mix, for translucency.
+Any color string Glaze parses — a `from` value, a `glaze.color()` value, or a `glaze.shadow()` / `glaze.glow()` input — keeps only its color. Use `opacity` on a regular color, or a transparent mix, for translucency. A `glaze.color()` token keeps the string's alpha as its opacity with [`keepAlpha: true`](./color-tokens.md#keeping-a-colors-alpha), and doesn't warn.
 
 ### Percentage scale
 

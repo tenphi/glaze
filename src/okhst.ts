@@ -25,6 +25,7 @@
  * calibrated default constants.
  */
 
+import { GlazeError } from './errors';
 import { clamp, contrastFraction, lerp, showValue } from './hc-pair';
 import { toe, toeInv } from './okhsl-color-math';
 import type { AdaptationMode, GlazeConfigResolved, ToneWindow } from './types';
@@ -171,7 +172,7 @@ export function normalizeToneWindow(
   } else if (typeof raw === 'object' && raw !== null && !Array.isArray(raw)) {
     ({ lo, hi, eps } = raw as Record<string, unknown>);
   } else {
-    throw new Error(
+    throw new GlazeError(
       `glaze: ${field} must be [lo, hi], { lo, hi, eps }, or false (got ${showValue(raw)}).`,
     );
   }
@@ -180,7 +181,7 @@ export function normalizeToneWindow(
     ['hi', hi],
   ] as const) {
     if (typeof value !== 'number' || !Number.isFinite(value)) {
-      throw new Error(
+      throw new GlazeError(
         `glaze: ${field} ${name} must be a finite number (got ${showValue(value)}).`,
       );
     }
@@ -191,14 +192,14 @@ export function normalizeToneWindow(
     eps <= 0 ||
     eps > MAX_WINDOW_EPS
   ) {
-    throw new Error(
+    throw new GlazeError(
       `glaze: ${field} eps must be a finite number above 0 and at most 1e6 (got ${showValue(eps)}).`,
     );
   }
   const from = lo as number;
   const to = hi as number;
   if (from > to) {
-    throw new Error(
+    throw new GlazeError(
       `glaze: ${field} lo (${from}) is above hi (${to}). A window runs from ` +
         `its dark end to its light end: [lo, hi] with lo ≤ hi, e.g. [${to}, ${from}].`,
     );

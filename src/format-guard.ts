@@ -2,6 +2,7 @@
  * Export-time guards for color format and channel-splitting prerequisites.
  */
 
+import { GlazeError } from './errors';
 import type {
   GlazeColorFormat,
   GlazeOutputModes,
@@ -19,9 +20,9 @@ export function assertNativeFormat(
   method: string,
 ): void {
   if (format !== undefined && NON_NATIVE_FORMATS.has(format)) {
-    throw new Error(
+    throw new GlazeError(
       `glaze: ${format} output is only supported by tasty() (not a native CSS color space). ` +
-        `Use tasty({ format: '${format}' }) or pick a native format (oklch|hsl|rgb) for ${method}().`,
+        `Use tasty({ format: '${format}' }) or pick a native format (oklch|hsl|rgb|hex) for ${method}().`,
     );
   }
 }
@@ -68,7 +69,7 @@ export function assertAllPastel(
 
   if (nonPastel.length === 0) return;
 
-  throw new Error(
+  throw new GlazeError(
     'glaze: splitHue requires every color to be pastel (hue rotation is only ' +
       'clip-free when chroma is bounded by the hue-independent safe chroma). ' +
       `Non-pastel: ${nonPastel.join(', ')}. ` +

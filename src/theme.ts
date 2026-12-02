@@ -24,6 +24,7 @@
  * color named `*-hue`) throws too.
  */
 
+import { GlazeError } from './errors';
 import {
   assertSplitHueFormat,
   claimHueVars,
@@ -34,6 +35,7 @@ import {
 } from './channels';
 import {
   copyConfigOverride,
+  layerConfigOverrides,
   copyResolvedConfig,
   freezeConfigForExport,
   getConfig,
@@ -93,7 +95,7 @@ function assertValidSeed(seed: GlazeThemeSeed): void {
     const optional = field === 'darkHue' || field === 'darkSaturation';
     if (optional && value === undefined) continue;
     if (typeof value !== 'number' || !Number.isFinite(value)) {
-      throw new Error(
+      throw new GlazeError(
         `glaze: theme seed ${field} must be a finite number (got ${showValue(value)}).`,
       );
     }
@@ -266,14 +268,12 @@ export function createTheme(
         : { ...inheritedColors };
 
       // Child inherits the parent override then merges in the per-extend
-      // override, read like a stored one so its getters count too.
-      const mergedConfigOverride: GlazeConfigOverride | undefined =
-        configOverride || options.config
-          ? {
-              ...(configOverride ?? {}),
-              ...(copyConfigOverride(options.config) ?? {}),
-            }
-          : undefined;
+      // override, read like a stored one so its getters count too. A partial
+      // tone window merges with the parent's window.
+      const mergedConfigOverride = layerConfigOverrides(
+        configOverride,
+        copyConfigOverride(options.config),
+      );
 
       return createTheme(childSeed, mergedColors, mergedConfigOverride);
     },

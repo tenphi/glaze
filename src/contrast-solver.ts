@@ -23,9 +23,11 @@
  * Public API: `findToneForContrast`, `findValueForMixContrast`,
  * `resolveMinContrast`, `resolveApcaTarget`, `resolveContrastForMode`,
  * `resolveContrastForLevel`, `apcaContrast`, plus the `APCA_PRESETS`,
- * `APCA_HC_ENHANCEMENT` and `APCA_MAX_LC` constants.
+ * `APCA_HC_ENHANCEMENT` and `APCA_MAX_LC` constants. `measureContrast` is the
+ * body of `glaze.contrast()`: two colors scored the way the solver scores them.
  */
 
+import { GlazeError } from './errors';
 import {
   okhslToLinearSrgb,
   contrastRatioFromLuminance,
@@ -34,7 +36,14 @@ import {
 } from './okhsl-color-math';
 import { REF_EPS, fromTone, toneFromY } from './okhst';
 import { clamp, lerp, levelFraction, pairHC, pairNormal } from './hc-pair';
-import type { ContrastSpec, HCPair } from './types';
+import { extractOkhslFromValue } from './color-value';
+import type {
+  ContrastSpec,
+  GlazeColorValue,
+  GlazeContrastResult,
+  HCPair,
+  ResolvedColorVariant,
+} from './types';
 
 export type LinearRgb = [number, number, number];
 
@@ -285,7 +294,7 @@ export function resolveContrastForLevel(
   polarity?: 'fg' | 'bg',
 ): ResolvedContrast {
   if (!Number.isFinite(level)) {
-    throw new Error(
+    throw new GlazeError(
       `glaze: resolveContrastForLevel needs a finite level (got ${level}).`,
     );
   }
@@ -306,7 +315,7 @@ export function resolveContrastForLevel(
   );
   if (f >= 1) return hc;
   if (normal.metric !== hc.metric) {
-    throw new Error(
+    throw new GlazeError(
       `glaze: a "contrast" pair cannot switch metric between its normal ` +
         `(${normal.metric}) and high-contrast (${hc.metric}) entry — the two ` +
         `targets are on different scales. Use one metric for both entries.`,
@@ -994,4 +1003,41 @@ export function findValueForMixContrast(
     met: solved.met,
     ...(solved.flipped ? { flipped: true } : {}),
   };
+}
+
+/**
+ * The WCAG ratio and signed APCA Lc of `text` on `background`, each a color
+ * value or a resolved variant (read with its own `pastel` flag; its alpha is
+ * ignored). A string's alpha component is dropped with the usual warning, so
+ * the pair is always measured as opaque. Behind `glaze.contrast()`.
+ */
+export function measureContrast(
+  text: GlazeColorValue | ResolvedColorVariant,
+  background: GlazeColorValue | ResolvedColorVariant,
+): GlazeContrastResult {
+  const t = linearOf(text);
+  const b = linearOf(background);
+  return {
+    wcag: contrastRatioFromLuminance(
+      gamutClampedLuminance(t),
+      gamutClampedLuminance(b),
+    ),
+    apca: apcaContrast(
+      apcaLuminanceFromLinearRgb(t),
+      apcaLuminanceFromLinearRgb(b),
+    ),
+  };
+}
+
+/**
+ * A color's linear sRGB. A variant reads as an `OkhstColor` (both `t` 0–1),
+ * plus its `pastel` flag, which the plain value forms don't carry.
+ */
+function linearOf(value: GlazeColorValue | ResolvedColorVariant): LinearRgb {
+  const { h, s, l } = extractOkhslFromValue(value);
+  const pastel =
+    typeof value === 'object' &&
+    value !== null &&
+    (value as { pastel?: unknown }).pastel === true;
+  return okhslToLinearSrgb(h, s, l, pastel);
 }

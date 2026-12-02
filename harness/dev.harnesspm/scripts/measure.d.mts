@@ -35,8 +35,8 @@ export type GlazeModule = typeof Glaze;
 /** A scheme key of a resolved color. */
 export type SchemeKey = 'light' | 'dark' | 'lightContrast' | 'darkContrast';
 
-/** How the tools print a color: hex, or a `glaze.format()` format. */
-export type MeasureFormat = 'hex' | GlazeColorFormat;
+/** How the tools print a color: a `glaze.format()` format, `'hex'` included. */
+export type MeasureFormat = GlazeColorFormat;
 
 /** Anything `glaze.color()` takes. */
 export type ColorInput = GlazeColorValue | GlazeFromInput | GlazeColorInput;
@@ -86,7 +86,9 @@ export interface Miss {
 /**
  * One scheme of a standalone color. `hue` is in degrees; `saturation` and
  * `tone` are 0–100. `base`, `wcag` and `apca` are set when there is a base;
- * `target` and `pass` when there is also a floor.
+ * `target` and `pass` when there is also a floor. `painted` is a translucent
+ * base painted over the backdrop, the color the contrast is measured on.
+ * `translucent` means a translucent color or base that was not measured.
  */
 export interface ColorScheme {
   value: string;
@@ -95,6 +97,7 @@ export interface ColorScheme {
   tone: number;
   alpha: number;
   base?: string;
+  painted?: string;
   wcag?: number;
   apca?: number;
   target?: number;
@@ -137,7 +140,7 @@ export declare const WCAG_PRESETS: Readonly<
 /** Every format the tools print. */
 export declare const FORMATS: readonly MeasureFormat[];
 
-/** A variant as hex (with an alpha byte when translucent) or in a Glaze format. */
+/** A variant in a `glaze.format()` format: hex by default (with an alpha byte when translucent). */
 export declare function formatVariant(
   g: GlazeModule,
   variant: ResolvedColorVariant,
@@ -194,14 +197,18 @@ export declare function themesFromObject(
 /**
  * One standalone color as `glaze.color()` resolves it, in every scheme. With
  * a base, each scheme is measured against the base with WCAG and APCA, and a
- * `contrast` floor gets a verdict. For an input that is not a token, `base`
- * and `contrast` replace the input's own; a token throws with either.
+ * `contrast` floor gets a verdict. A translucent base is measured as painted
+ * over the backdrop, or not at all without one. For an input that is not a
+ * token, `base`, `backdrop` and `contrast` replace the input's own, wrapped
+ * as `glaze.color()` wraps them (a translucent base keeps its alpha as a token
+ * or `{ from, keepAlpha: true }`); a token throws with any of them.
  */
 export declare function inspectColor(
   g: GlazeModule,
   input: ColorInput | GlazeColorToken,
   options?: {
     base?: ColorInput | GlazeColorToken;
+    backdrop?: ColorInput | GlazeColorToken;
     contrast?: HCPair<ContrastSpec>;
     format?: MeasureFormat;
   },

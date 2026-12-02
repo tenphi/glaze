@@ -91,8 +91,21 @@ export type ExtremeValue = 'max' | 'min';
  */
 export type ToneValue = number | RelativeValue | ExtremeValue;
 
-/** Color format for output. */
-export type GlazeColorFormat = 'okhsl' | 'okhst' | 'rgb' | 'hsl' | 'oklch';
+/**
+ * Color format for output.
+ * - `'oklch'` (the default), `'rgb'`, `'hsl'` — CSS color functions.
+ * - `'hex'` — `#rrggbb`, or `#rrggbbaa` when translucent: 8 bits per channel,
+ *   for consumers that parse only hex (d3-color, mapbox-gl, canvas, payment
+ *   widgets).
+ * - `'okhsl'`, `'okhst'` — Glaze's own spaces, for `tasty()` only.
+ */
+export type GlazeColorFormat =
+  | 'okhsl'
+  | 'okhst'
+  | 'rgb'
+  | 'hsl'
+  | 'oklch'
+  | 'hex';
 
 /**
  * Output format for an HDR glow value (`glaze.formatHdr()`), its brightest
@@ -624,11 +637,24 @@ export type ToneWindow =
   | [number, number]
   | { lo: number; hi: number; eps: number };
 
+/**
+ * A tone window as you set it: a whole `ToneWindow`, or an object with only
+ * some of `lo`, `hi`, `eps`. Each field an object leaves out comes from the
+ * window it overrides (the live global one for an instance override, the
+ * current one in `configure()`, the parent's in `extend()`), so
+ * `{ darkTone: { hi: 100 } }` moves only the light end of the dark window and
+ * still follows a later `configure({ darkTone })` for `lo` and `eps`. An array
+ * or `false` replaces the window whole.
+ */
+export type ToneWindowInput =
+  | ToneWindow
+  | { lo?: number; hi?: number; eps?: number };
+
 export interface GlazeConfig {
-  /** Light scheme tone window — `[lo, hi]` (default `[10, 100]`), `{ lo, hi, eps }` for advanced eps tuning, or `false` to disable clamping. */
-  lightTone?: ToneWindow;
-  /** Dark scheme tone window — `[lo, hi]` (default `[15, 95]`), `{ lo, hi, eps }`, or `false` to disable clamping. */
-  darkTone?: ToneWindow;
+  /** Light scheme tone window — `[lo, hi]` (default `[10, 100]`), `{ lo, hi, eps }` for advanced eps tuning (any field left out comes from the current window), or `false` to disable clamping. */
+  lightTone?: ToneWindowInput;
+  /** Dark scheme tone window — `[lo, hi]` (default `[15, 95]`), `{ lo, hi, eps }` (any field left out comes from the current window), or `false` to disable clamping. */
+  darkTone?: ToneWindowInput;
   /** Saturation reduction factor for dark scheme (0–1). Default: 0.1. */
   darkDesaturation?: number;
   /**
@@ -738,6 +764,19 @@ export interface GlazeConfigResolved {
 }
 
 /**
+ * The config an authoring snapshot freezes (`export()`): a config override
+ * whose tone windows are whole, as `export()` always writes them, never
+ * partial. Assignable to `GlazeConfigOverride`.
+ */
+export type GlazeConfigSnapshot = Omit<
+  GlazeConfigOverride,
+  'lightTone' | 'darkTone'
+> & {
+  lightTone?: ToneWindow;
+  darkTone?: ToneWindow;
+};
+
+/**
  * Per-instance config override for `glaze.color()` and `glaze()` themes.
  * Fields that are set take priority over the live global config. Fields
  * that are omitted fall through to the live global at resolve time
@@ -746,10 +785,18 @@ export interface GlazeConfigResolved {
  * `false` for a tone window disables clamping (full range at reference eps).
  */
 export interface GlazeConfigOverride {
-  /** Light scheme tone window, or `false` to disable clamping. */
-  lightTone?: ToneWindow;
-  /** Dark scheme tone window, or `false` to disable clamping. */
-  darkTone?: ToneWindow;
+  /**
+   * Light scheme tone window, or `false` to disable clamping. An object with
+   * only some fields merges with the live global window at resolve.
+   */
+  lightTone?: ToneWindowInput;
+  /**
+   * Dark scheme tone window, or `false` to disable clamping. An object with
+   * only some fields merges with the live global window at resolve:
+   * `{ hi: 100 }` lets black flip all the way to white and keeps the global
+   * `lo`.
+   */
+  darkTone?: ToneWindowInput;
   /** Saturation reduction factor for dark scheme (0–1). */
   darkDesaturation?: number;
   /** Whether to auto-flip tone when contrast can't be met. */
@@ -829,7 +876,7 @@ export interface GlazeThemeExport {
    * `getConfig() ∪ instance local ∪ exportArg`. May be sparse on legacy
    * snapshots (omitted fields fall through to the live global at restore).
    */
-  config?: GlazeConfigOverride;
+  config?: GlazeConfigSnapshot;
 }
 
 // ============================================================================
@@ -895,6 +942,11 @@ export interface GlazeColorInput {
    * anchor to the base per scheme.
    */
   base?: GlazeColorToken | GlazeColorValue;
+  /**
+   * The surface under a translucent `base`. Same semantics as
+   * `GlazeColorOverrides.backdrop`. Requires `base`.
+   */
+  backdrop?: GlazeColorToken | GlazeColorValue;
   /**
    * Contrast floor. Without `base`, solved against the token's own input
    * color (`hue`, `saturation`, normal `tone`), held fixed in every scheme;
@@ -969,6 +1021,18 @@ export type GlazeColorValue =
   | OkhstColor
   | RgbColor
   | OklchColor;
+
+/** What `glaze.contrast(text, background)` measures. */
+export interface GlazeContrastResult {
+  /** WCAG 2 contrast ratio, 1–21. The same either way round. */
+  wcag: number;
+  /**
+   * APCA Lc of the text on the background, signed: positive for dark text on
+   * a lighter background, negative for light text on a darker one. Compare
+   * `Math.abs(apca)` with an APCA target.
+   */
+  apca: number;
+}
 
 /** Color overrides for the `from` and value-shorthand inputs. */
 export interface GlazeColorOverrides {
@@ -1061,11 +1125,51 @@ export interface GlazeColorOverrides {
   base?: GlazeColorToken | GlazeColorValue;
 
   /**
+   * The surface under a translucent `base`, such as the page under a cell's
+   * 30% fill. In each scheme where the base's alpha is below 1, the base is
+   * composited over the backdrop (`source-over` on gamma-encoded sRGB, as
+   * browsers paint it), and `contrast` and relative `tone` are measured
+   * against that painted color. Where the base is opaque, it is used as is.
+   *
+   * Accepts a token or a raw value (wrapped like `base`, so a raw page color
+   * adapts to dark mode). It is painted as opaque: its own alpha is ignored.
+   * Requires `base`. To keep a raw base string's alpha, pass the base as a
+   * token: `glaze.color({ from: fill, keepAlpha: true })`.
+   *
+   * @example
+   * ```ts
+   * const fill = glaze.color({ from: 'rgb(220 38 38 / 0.3)', keepAlpha: true });
+   * const text = glaze.color({
+   *   from: '#1f2937',
+   *   base: fill,
+   *   backdrop: '#ffffff',
+   *   contrast: 'AA',
+   * });
+   * ```
+   */
+  backdrop?: GlazeColorToken | GlazeColorValue;
+
+  /**
    * Fixed opacity (0–1). Output includes alpha in the CSS value.
    * Combining with `contrast` is not recommended (perceived tone
    * becomes unpredictable) — a `console.warn` is emitted in that case.
    */
   opacity?: number;
+
+  /**
+   * Keep the alpha of a color string (`'#7a4dbf80'`, `'rgb(… / 0.5)'`) as the
+   * token's `opacity`, with no "alpha dropped" warning, so the `resolve()`
+   * variants and every output carry it. An explicit `opacity` wins. A value
+   * without alpha (any value object) stays opaque. Default: `false` (the
+   * alpha is dropped with a warning).
+   *
+   * @example
+   * ```ts
+   * const picked = glaze.color({ from: userColor, keepAlpha: true });
+   * glaze.format(picked.resolve().dark, 'hex'); // '#…80' for a 50% input
+   * ```
+   */
+  keepAlpha?: boolean;
 
   /**
    * Optional human-readable name for the token. Used in error and
@@ -1204,7 +1308,7 @@ export interface GlazeColorTokenExport {
    * exportArg` at call time. Used by `glaze.colorFrom()` to pin
    * deterministic behavior across later `configure()` calls.
    */
-  config?: GlazeConfigOverride;
+  config?: GlazeConfigSnapshot;
 }
 
 /**
@@ -1239,6 +1343,7 @@ export interface GlazeColorInputExport {
   autoFlip?: boolean;
   opacity?: number;
   base?: GlazeColorTokenExport | GlazeColorValue;
+  backdrop?: GlazeColorTokenExport | GlazeColorValue;
   contrast?: HCPair<ContrastSpec>;
   name?: string;
   pastel?: boolean;
@@ -1261,7 +1366,9 @@ export interface GlazeColorOverridesExport {
   autoFlip?: boolean;
   contrast?: HCPair<ContrastSpec>;
   base?: GlazeColorTokenExport | GlazeColorValue;
+  backdrop?: GlazeColorTokenExport | GlazeColorValue;
   opacity?: number;
+  keepAlpha?: boolean;
   name?: string;
   pastel?: boolean;
   role?: RoleInput;

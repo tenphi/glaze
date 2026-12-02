@@ -1,4 +1,5 @@
 import { glaze } from './glaze';
+import { GlazeError } from './errors';
 import {
   contrastRatioFromLuminance,
   okhslToLinearSrgb,
@@ -5537,5 +5538,82 @@ describe('glaze', () => {
         expect(token.resolve().lightContrast).toBe(token.resolve().light);
       });
     });
+  });
+});
+
+describe('glaze.contrast', () => {
+  afterEach(() => {
+    glaze.resetConfig();
+  });
+
+  it('measures the WCAG ratio and the signed APCA Lc of a pair', () => {
+    const gray = glaze.contrast('#777777', '#ffffff');
+    // WCAG 2: (1.05) / (0.18447 + 0.05) for #777 on white.
+    expect(gray.wcag).toBeCloseTo(4.4783, 3);
+    expect(gray.apca).toBeCloseTo(71.11, 2);
+    expect(glaze.contrast('#000000', '#ffffff').wcag).toBeCloseTo(21, 5);
+    expect(glaze.contrast('#ffffff', '#ffffff')).toEqual({ wcag: 1, apca: 0 });
+  });
+
+  it('is symmetric in WCAG and signed in APCA', () => {
+    const dark = glaze.contrast('#1a1a2e', '#f5f5f5');
+    const light = glaze.contrast('#f5f5f5', '#1a1a2e');
+    expect(light.wcag).toBeCloseTo(dark.wcag, 12);
+    expect(dark.apca).toBeGreaterThan(0);
+    expect(light.apca).toBeLessThan(0);
+  });
+
+  it('scores a pair the way the solver does', () => {
+    const page = glaze.color('#f4f1ea');
+    for (const contrast of ['AA', { apca: 75 }] as const) {
+      const text = glaze.color({ from: '#7a4dbf', base: page, contrast });
+      const fg = text.resolve().light;
+      const bg = page.resolve().light;
+      const measured = glaze.contrast(
+        glaze.format(fg, 'oklch'),
+        glaze.format(bg, 'oklch'),
+      );
+      if (contrast === 'AA') expect(measured.wcag).toBeGreaterThan(4.5);
+      else expect(measured.apca).toBeGreaterThan(75);
+    }
+  });
+
+  it('takes resolved variants, read with their pastel flag', () => {
+    const page = glaze.color('#f4f1ea').resolve().light;
+    const pastel = glaze.color('#26fcb2', { pastel: true }).resolve().light;
+    const fromVariant = glaze.contrast(pastel, page);
+    expect(fromVariant.wcag).toBeCloseTo(
+      glaze.contrast(glaze.format(pastel), glaze.format(page)).wcag,
+      3,
+    );
+    expect(fromVariant.wcag).not.toBeCloseTo(
+      glaze.contrast({ ...pastel, pastel: false }, page).wcag,
+      3,
+    );
+  });
+
+  it('takes every value form', () => {
+    const hex = glaze.contrast('#2563eb', '#ffffff');
+    expect(
+      glaze.contrast({ r: 0x25, g: 0x63, b: 0xeb }, { r: 255, g: 255, b: 255 }),
+    ).toEqual(hex);
+    expect(glaze.contrast('rgb(37 99 235)', 'hsl(0 0% 100%)').wcag).toBeCloseTo(
+      hex.wcag,
+      9,
+    );
+  });
+
+  it('drops an alpha component with a warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      expect(glaze.contrast('#00000080', '#ffffff').wcag).toBeCloseTo(21, 5);
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('throws a GlazeError for a value it cannot read', () => {
+    expect(() => glaze.contrast('rgb(1 2)', '#fff')).toThrow(GlazeError);
   });
 });

@@ -7,6 +7,7 @@
  */
 
 export { glaze } from './glaze';
+export { GlazeError } from './errors';
 
 export { GLAZE_EXPORT_VERSION } from './types';
 export {
@@ -33,6 +34,7 @@ export type {
   RgbColor,
   OklchColor,
   ToneWindow,
+  ToneWindowInput,
   RegularColorDef,
   ShadowColorDef,
   GlowColorDef,
@@ -47,6 +49,7 @@ export type {
   ResolvedHdr,
   GlazeConfig,
   GlazeConfigOverride,
+  GlazeConfigSnapshot,
   GlazeConfigResolved,
   GlazeTheme,
   GlazeThemeExport,
@@ -63,6 +66,7 @@ export type {
   GlazeColorToken,
   GlazeColorTokenExport,
   GlazeColorValue,
+  GlazeContrastResult,
   GlazeColorOverrides,
   GlazeColorOverridesExport,
   GlazeColorCssOptions,
