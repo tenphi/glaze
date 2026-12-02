@@ -111,12 +111,13 @@ export const AUDIT_RULES = [
   },
   {
     id: 'hex-format',
-    finds: 'bytes written as hex (n.toString(16) padded to 2 digits)',
+    finds:
+      'hex written by hand (n.toString(16) padded to 2 digits, or built into a "#…" string)',
     use: "glaze.format(variant, 'hex') when the bytes are a color",
     // A byte padded to two digits, or any hex built into a `#…` string; a
     // random ID's `.toString(16).slice(2)` is neither.
     pattern:
-      /\.toString\(\s*16\s*\)\s*\)?\s*\.(?:padStart\(\s*2\b|slice\(\s*-\s*2\b)|(?:['"`]#['"`]?\s*\+|#\$\{)[^;]*?\.toString\(\s*16\s*\)/g,
+      /\.toString\(\s*16\s*\)\s*\)?\s*\.(?:padStart\(\s*2\b|(?:slice|substr)\(\s*-\s*2\b)|(?:['"`]#['"`]?\s*\+|#\$\{)[^;]*?\.toString\(\s*16\s*\)/g,
   },
   {
     id: 'variant-srgb',

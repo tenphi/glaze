@@ -421,6 +421,8 @@ describe('glaze:audit', () => {
     ['alpha-composite', 'const c = top * a + under * (1 - a);'],
     ['hex-format', "const hex = n.toString(16).padStart(2, '0');"],
     ['hex-format', "const hex = ('0' + c.toString(16)).slice(-2);"],
+    ['hex-format', "const hex = ('00' + c.toString(16)).substr(-2);"],
+    ['hex-format', 'const css = `#${r.toString(16)}${g.toString(16)}`;'],
     [
       'hex-format',
       "const hex = '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);",

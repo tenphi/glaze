@@ -3,9 +3,10 @@
  *
  * Owns the CSS-string formatter dispatch table (`okhsl` / `rgb` / `hsl` /
  * `oklch`, plus `hex` through `formatHex`: `#rrggbb`, `#rrggbbaa` when
- * translucent; an unknown format name throws a `GlazeError`), `assertVariant`
- * (the variant check behind `glaze.composite()`), the HDR glow writer (`formatHdrVariant`: extended `color(srgb …)`,
- * or `color(srgb-linear …)` on request), and the token-map shapes Glaze emits:
+ * translucent; an unknown format name throws a `GlazeError`),
+ * `assertVariant` (the variant check behind `glaze.composite()`), the HDR
+ * glow writer (`formatHdrVariant`: extended `color(srgb …)`, or
+ * `color(srgb-linear …)` on request), and the token-map shapes Glaze emits:
  * - `buildTokenMap` — Tasty style-to-state bindings (`#name` keys, state aliases).
  * - `buildFlatTokenMap` — `{ light, dark, ... }` per-variant maps.
  * - `buildJsonMap` — `{ name: { light, dark, ... } }` per-color JSON.
