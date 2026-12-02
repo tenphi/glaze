@@ -1,4 +1,5 @@
 import { glaze } from './glaze';
+import { GlazeError } from './errors';
 import { apcaContrast } from './contrast-solver';
 import {
   apcaLuminanceFromLinearRgb,
@@ -864,5 +865,151 @@ describe('glaze.color keepAlpha', () => {
         .resolve(),
     );
     expect(warnings.join('\n')).toMatch(/both "contrast" and "opacity"/);
+  });
+});
+
+describe('glaze.color backdrop', () => {
+  /** WCAG ratio of `fg` on `bg`, from their exact oklch() strings. */
+  function wcagOf(fg: ResolvedColorVariant, bg: ResolvedColorVariant): number {
+    return glaze.contrast(glaze.format(fg), glaze.format(bg)).wcag;
+  }
+
+  const fill = () =>
+    glaze.color({ from: 'rgb(220 38 38 / 0.3)', keepAlpha: true });
+
+  it('solves contrast against the base painted over the backdrop', () => {
+    const page = glaze.color('#ffffff');
+    const text = glaze.color({
+      from: '#ffffff',
+      base: fill(),
+      backdrop: page,
+      contrast: 'AA',
+    });
+    const resolvedFill = fill().resolve();
+    const resolvedPage = page.resolve();
+    for (const scheme of SCHEMES) {
+      const painted = glaze.composite(
+        resolvedFill[scheme],
+        resolvedPage[scheme],
+      );
+      expect(wcagOf(text.resolve()[scheme], painted)).toBeGreaterThan(4.5);
+    }
+  });
+
+  it('fixes the pair that the opaque reading of the base gets wrong', () => {
+    const blind = glaze.color({
+      from: '#ffffff',
+      base: fill(),
+      contrast: 'AA',
+    });
+    const painted = glaze.composite(
+      fill().resolve().light,
+      glaze.color('#ffffff').resolve().light,
+    );
+    // Measured as if opaque, white text passes on the red; painted over the
+    // page, the fill is a light pink and white text on it does not.
+    expect(wcagOf(blind.resolve().light, painted)).toBeLessThan(4.5);
+  });
+
+  it('adapts a raw backdrop value like a raw base', () => {
+    const withRaw = glaze.color({
+      from: '#ffffff',
+      base: fill(),
+      backdrop: '#ffffff',
+      contrast: 'AA',
+    });
+    const withToken = glaze.color({
+      from: '#ffffff',
+      base: fill(),
+      backdrop: glaze.color('#ffffff'),
+      contrast: 'AA',
+    });
+    expect(withRaw.resolve()).toEqual(withToken.resolve());
+    expect(withRaw.resolve().dark.t).not.toBe(withRaw.resolve().light.t);
+  });
+
+  it('leaves a token with an opaque base exactly as it was', () => {
+    const base = glaze.color('#7a4dbf');
+    const input = {
+      from: '#f4f1ea',
+      base,
+      contrast: 'AA',
+      tone: '+40',
+    } as const;
+    expect(glaze.color({ ...input, backdrop: '#000000' }).resolve()).toEqual(
+      glaze.color(input).resolve(),
+    );
+  });
+
+  it('steps a relative tone from the painted base', () => {
+    const page = glaze.color('#ffffff');
+    const text = glaze.color({
+      from: '#ffffff',
+      base: fill(),
+      backdrop: page,
+      tone: '+0',
+    });
+    const painted = glaze.composite(
+      fill().resolve().light,
+      page.resolve().light,
+    );
+    expect(text.resolve().light.t).toBeCloseTo(painted.t, 9);
+  });
+
+  it('works on the structured form', () => {
+    const text = glaze.color({
+      hue: 0,
+      saturation: 0,
+      tone: 100,
+      base: fill(),
+      backdrop: '#ffffff',
+      contrast: 'AA',
+    });
+    const painted = glaze.composite(
+      fill().resolve().light,
+      glaze.color('#ffffff').resolve().light,
+    );
+    expect(wcagOf(text.resolve().light, painted)).toBeGreaterThan(4.5);
+  });
+
+  it('round-trips through export and colorFrom', () => {
+    const text = glaze.color({
+      from: '#ffffff',
+      base: fill(),
+      backdrop: '#ffffff',
+      contrast: 'AA',
+    });
+    const data = text.export();
+    if (data.form !== 'value') throw new Error('expected the value form');
+    expect(data.overrides?.backdrop).toMatchObject({
+      kind: 'color',
+      form: 'value',
+      input: '#ffffff',
+    });
+    const restored = glaze.colorFrom(JSON.parse(JSON.stringify(data)));
+    expect(restored.resolve()).toEqual(text.resolve());
+
+    const structured = glaze.color({
+      hue: 0,
+      saturation: 0,
+      tone: 100,
+      base: fill(),
+      backdrop: '#ffffff',
+      contrast: 'AA',
+    });
+    expect(
+      glaze
+        .colorFrom(JSON.parse(JSON.stringify(structured.export())))
+        .resolve(),
+    ).toEqual(structured.resolve());
+  });
+
+  it('throws without a base', () => {
+    expect(() => glaze.color({ from: '#fff', backdrop: '#000' })).toThrow(
+      GlazeError,
+    );
+    expect(() =>
+      glaze.color({ hue: 0, saturation: 0, tone: 50, backdrop: '#000' }),
+    ).toThrow(/"backdrop" needs a "base"/);
   });
 });

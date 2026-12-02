@@ -13,7 +13,7 @@ import {
 } from './cli.mjs';
 import { FORMATS, SCHEMES, inspectColor } from './measure.mjs';
 
-const USAGE = `Usage: npx -y @harnesspm/cli run glaze:color <color> [--base <color>] [--contrast <floor>] [--format <format>] [--json]
+const USAGE = `Usage: npx -y @harnesspm/cli run glaze:color <color> [--base <color>] [--backdrop <color>] [--contrast <floor>] [--format <format>] [--json]
 
 <color> is anything glaze.color() takes:
   a value: hex, rgb(), hsl(), okhsl(), okhst() or oklch()
@@ -21,7 +21,11 @@ const USAGE = `Usage: npx -y @harnesspm/cli run glaze:color <color> [--base <col
   or a structured color, such as '{"hue":250,"saturation":80,"tone":45}'
 
 --base      the color it sits on. It adapts like glaze.color(<base>), and the
-            color is measured against it in each scheme (WCAG and APCA).
+            color is measured against it in each scheme (WCAG and APCA). An
+            alpha in it is kept: a translucent base needs --backdrop.
+--backdrop  the surface under a translucent base, such as the page. The base
+            is painted over it in each scheme, as the browser paints it, and
+            the color is measured against that.
 --contrast  a floor: AA, AAA, AA-large, AAA-large or a ratio such as 4.5
             (WCAG); apca:content or apca:75 (APCA); or inline JSON. Glaze moves
             the color's tone until the floor is met, and raises the floor in
@@ -34,7 +38,7 @@ Exits with 1 when a floor is missed in any scheme.`;
 
 const { options, positional } = parseArgs(
   process.argv.slice(2),
-  ['base', 'contrast', 'format'],
+  ['base', 'backdrop', 'contrast', 'format'],
   ['json', 'help'],
 );
 if (options.help || positional.length !== 1) {
@@ -54,6 +58,10 @@ let result;
 try {
   result = inspectColor(g, parseColorArg(positional[0]), {
     base: options.base === undefined ? undefined : parseColorArg(options.base),
+    backdrop:
+      options.backdrop === undefined
+        ? undefined
+        : parseColorArg(options.backdrop),
     contrast:
       options.contrast === undefined
         ? undefined
@@ -93,8 +101,11 @@ function render(result, missed, warnings) {
       if (result.metric !== metric || s.pass === undefined) return value;
       return `${s.pass ? '✓' : '✗'} ${value}`;
     };
+    rows.push(['base', ...at((s) => s.base)]);
+    if (result.schemes.light.painted !== undefined) {
+      rows.push(['  painted', ...at((s) => s.painted ?? s.base)]);
+    }
     rows.push(
-      ['base', ...at((s) => s.base)],
       ['  WCAG', ...at(cell('wcag', 2))],
       ['  APCA Lc', ...at(cell('apca', 1))],
     );
@@ -102,6 +113,10 @@ function render(result, missed, warnings) {
   const out = [`role ${result.role}${floorText(result)}`, '', table(rows), ''];
   if (!hasBase) {
     out.push('No base: pass --base <color> to measure contrast.');
+  } else if (SCHEMES.some((s) => result.schemes[s.key].translucent)) {
+    out.push(
+      'A translucent color or base is not measured: pass --backdrop <color> for the surface under the base.',
+    );
   } else if (result.metric) {
     out.push(
       missed.length === 0

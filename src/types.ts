@@ -909,6 +909,11 @@ export interface GlazeColorInput {
    */
   base?: GlazeColorToken | GlazeColorValue;
   /**
+   * The surface under a translucent `base`. Same semantics as
+   * `GlazeColorOverrides.backdrop`. Requires `base`.
+   */
+  backdrop?: GlazeColorToken | GlazeColorValue;
+  /**
    * Contrast floor. Without `base`, solved against the token's own input
    * color (`hue`, `saturation`, normal `tone`), held fixed in every scheme;
    * with `base`, against the base's resolved variant per scheme. A bare
@@ -1084,6 +1089,31 @@ export interface GlazeColorOverrides {
    * defining call don't apply (matches existing token snapshot semantics).
    */
   base?: GlazeColorToken | GlazeColorValue;
+
+  /**
+   * The surface under a translucent `base`, such as the page under a cell's
+   * 30% fill. In each scheme where the base's alpha is below 1, the base is
+   * composited over the backdrop (`source-over` on gamma-encoded sRGB, as
+   * browsers paint it), and `contrast` and relative `tone` are measured
+   * against that painted color. Where the base is opaque, it is used as is.
+   *
+   * Accepts a token or a raw value (wrapped like `base`, so a raw page color
+   * adapts to dark mode). It is painted as opaque: its own alpha is ignored.
+   * Requires `base`. To keep a raw base string's alpha, pass the base as a
+   * token: `glaze.color({ from: fill, keepAlpha: true })`.
+   *
+   * @example
+   * ```ts
+   * const fill = glaze.color({ from: 'rgb(220 38 38 / 0.3)', keepAlpha: true });
+   * const text = glaze.color({
+   *   from: '#1f2937',
+   *   base: fill,
+   *   backdrop: '#ffffff',
+   *   contrast: 'AA',
+   * });
+   * ```
+   */
+  backdrop?: GlazeColorToken | GlazeColorValue;
 
   /**
    * Fixed opacity (0–1). Output includes alpha in the CSS value.
@@ -1279,6 +1309,7 @@ export interface GlazeColorInputExport {
   autoFlip?: boolean;
   opacity?: number;
   base?: GlazeColorTokenExport | GlazeColorValue;
+  backdrop?: GlazeColorTokenExport | GlazeColorValue;
   contrast?: HCPair<ContrastSpec>;
   name?: string;
   pastel?: boolean;
@@ -1301,6 +1332,7 @@ export interface GlazeColorOverridesExport {
   autoFlip?: boolean;
   contrast?: HCPair<ContrastSpec>;
   base?: GlazeColorTokenExport | GlazeColorValue;
+  backdrop?: GlazeColorTokenExport | GlazeColorValue;
   opacity?: number;
   keepAlpha?: boolean;
   name?: string;

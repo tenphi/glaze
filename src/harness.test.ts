@@ -195,6 +195,48 @@ describe('harness tools', () => {
     expect(apca.schemes.lightContrast.target).toBe(75);
   });
 
+  it('measures a translucent base as painted over its backdrop', () => {
+    const color = inspectColor(
+      g,
+      { from: '#ffffff', contrast: 'AA' },
+      { base: 'rgb(220 38 38 / 0.3)', backdrop: '#ffffff' },
+    );
+    // The raw base keeps its alpha; the pair is measured on the painted pink.
+    expect(color.schemes.light.base).toBe('#dc26264d');
+    expect(color.schemes.light.painted).toBe('#f5bebe');
+    for (const scheme of measure.SCHEMES) {
+      const entry = color.schemes[scheme.key];
+      expect(entry.translucent).toBeUndefined();
+      expect(entry.pass).toBe(true);
+    }
+    expect(color.schemes.light.wcag).toBeCloseTo(
+      measurePair(g, color.schemes.light.value, '#f5bebe').wcag,
+      1,
+    );
+
+    // A backdrop the input brings along counts too.
+    const fill = glaze.color({ from: 'rgb(220 38 38 / 0.3)', keepAlpha: true });
+    const own = inspectColor(g, {
+      from: '#ffffff',
+      base: fill,
+      backdrop: '#ffffff',
+      contrast: 'AA',
+    });
+    expect(own.schemes.dark.painted).toBe(color.schemes.dark.painted);
+
+    // Without a backdrop, a translucent base is not measured.
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const blind = inspectColor(g, '#ffffff', {
+        base: 'rgb(220 38 38 / 0.3)',
+      });
+      expect(blind.schemes.light).toMatchObject({ translucent: true });
+      expect(blind.schemes.light.painted).toBeUndefined();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it('marks a floor the solver cannot meet, and takes tokens', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     // No tone reaches 7:1 on a mid gray.

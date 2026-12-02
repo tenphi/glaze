@@ -108,9 +108,32 @@ glaze.contrast('#ffffff', '#000000').apca; // -107.88…: light text on dark
 Math.abs(glaze.contrast(fg, bg).apca) >= APCA_PRESETS.body; // check a preset
 ```
 
-- Both arguments take any [`GlazeColorValue`](./color-tokens.md#glazecolorvalue). An alpha component is dropped with a warning: the pair is measured as opaque.
+- Both arguments take any [`GlazeColorValue`](./color-tokens.md#glazecolorvalue). An alpha component is dropped with a warning: the pair is measured as opaque. To measure a translucent color, paint it first with [`glaze.composite()`](#glazecompositetop-bottom).
 - To keep a color readable on another, pair them instead (`base` + `contrast`) and let Glaze solve the tone: see [Pairing colors](./color-tokens.md#pairing-colors). `glaze.contrast()` is for measuring a pair you already have.
 - `measurePair` in the [measuring module](#measuring-module) is this plus the presets the pair passes.
+
+## `glaze.composite(top, bottom)`
+
+The opaque color a translucent variant paints over another, as the browser composites it: `source-over` on gamma-encoded sRGB, so 50% black over white is `#808080`, not the linear-light `#bcbcbc`. Transparent mixes and shadows use the same model.
+
+```ts
+glaze.composite(top: ResolvedColorVariant, bottom: ResolvedColorVariant): ResolvedColorVariant
+```
+
+```ts
+const fill = glaze.color({ from: '#ff000080', keepAlpha: true });
+const page = glaze.color('#ffffff');
+
+const painted = glaze.composite(fill.resolve().light, page.resolve().light);
+glaze.format(painted, 'hex'); // '#ff7f7f'
+```
+
+- Each side is read with its own `pastel` flag. The result is opaque (`alpha: 1`), in standard OKHSL (`pastel: false`).
+- `bottom` is painted as opaque: its alpha is ignored.
+- An opaque `top` comes back as itself, and a fully transparent one as `bottom`, both with `alpha: 1`.
+- An HDR value (`hdr`) is not composited: the result is SDR.
+- Composite per scheme: pass the same scheme's variants of both colors.
+- To keep a color readable on a translucent fill, pair it instead (`base: fill`, `backdrop: page`, `contrast`): see [Translucent bases](./color-tokens.md#translucent-bases).
 
 ## `hdrToSrgb(hdr)` / `hdrToLinearSrgb(hdr)`
 
@@ -697,7 +720,7 @@ inspectColor(g, '#2563eb', { base: '#ffffff', contrast: 'AA' }).schemes.dark;
 | `inspectTheme(g, theme, name, format?)` | `InspectedTheme` | Every color of a theme in the four schemes, and each color with a `base` measured against it. A color with a `contrast` floor gets `pass` per scheme. |
 | `filterThemes(themes, { themes?, colors? })` | `InspectedTheme[]` | Keeps the named themes and, in each, the colors whose name contains any of the parts, plus the base each is measured against. Throws on an unknown theme or when no color matches. |
 | `missesOf(themes)` | `Miss[]` | Every missed floor: theme, color, scheme label, metric, value, target. |
-| `inspectColor(g, input, options?)` | `InspectedColorToken` | One color as `glaze.color()` resolves it: each scheme's value, hue, saturation and tone (0–100), and with a `base` its WCAG and APCA contrast there. Options: `base`, `contrast` (both replace the input's own), `format`. |
+| `inspectColor(g, input, options?)` | `InspectedColorToken` | One color as `glaze.color()` resolves it: each scheme's value, hue, saturation and tone (0–100), and with a `base` its WCAG and APCA contrast there. Options: `base`, `backdrop`, `contrast` (each replaces the input's own; a raw `base` keeps its alpha), `format`. |
 | `measurePair(g, text, background)` | `MeasuredPair` | [`glaze.contrast()`](#glazecontrasttext-background) of two literal colors, and the presets the pair passes. |
 | `parseColor(g, value)` | `ResolvedColorVariant` | The exact light variant of a color value. |
 | `formatVariant(g, variant, format?, pastel?)` | `string` | `glaze.format()`, hex by default (with an alpha byte when translucent). |
@@ -706,4 +729,4 @@ inspectColor(g, '#2563eb', { base: '#ffffff', contrast: 'AA' }).schemes.dark;
 | `kindOf(value)` | `'theme' \| 'palette' \| undefined` | Tells a theme from a palette, by shape. |
 | `SCHEMES`, `WCAG_PRESETS`, `FORMATS` | Constants | The four schemes in display order, the WCAG presets, and the print formats. |
 
-Contrast is measured the way the solver measures it: in the metric's own luminance, with each variant's `pastel` flag, and with APCA polarity from the color's role (`apca` is the Lc magnitude). A translucent color or base is not measured: its scheme has `translucent: true`.
+Contrast is measured the way the solver measures it: in the metric's own luminance, with each variant's `pastel` flag, and with APCA polarity from the color's role (`apca` is the Lc magnitude). A translucent base with a backdrop is measured as painted over it, and the scheme has `painted`, the painted color. A translucent color, or a translucent base without a backdrop, is not measured: its scheme has `translucent: true`.

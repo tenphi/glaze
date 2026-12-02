@@ -143,6 +143,7 @@ The fields a value form can carry next to its color. `GlazeFromInput` is `GlazeC
 | `autoFlip` | `boolean` | The config's `autoFlip` | Mirror out-of-range results instead of clamping. See [`autoFlip`](./color-definitions.md#autoflip). |
 | `contrast` | `HCPair<ContrastSpec>` | — | Contrast floor. Without `base`, measured against the input value itself; with `base`, against the base in each scheme. See [Contrast and high contrast](./contrast.md#contrastspec). |
 | `base` | `GlazeColorToken \| GlazeColorValue` | — | The color this token's contrast and tone delta are measured against. See [Pairing colors](#pairing-colors). |
+| `backdrop` | `GlazeColorToken \| GlazeColorValue` | — | The surface under a translucent `base`: the base is measured as painted over it. Requires `base`. See [Translucent bases](#translucent-bases). |
 | `opacity` | `number` | `1` | Fixed alpha, 0–1. Out of range throws. With `contrast`, emits a `console.warn`. |
 | `keepAlpha` | `boolean` | `false` | Keep a color string's alpha as `opacity`, with no "alpha dropped" warning. An explicit `opacity` wins; a value without alpha stays opaque. See [Keeping a color's alpha](#keeping-a-colors-alpha). |
 | `pastel` | `boolean` | The config override's `pastel` (`false`) | See [Per-color `pastel`](./color-definitions.md#per-color-pastel). |
@@ -173,7 +174,7 @@ glaze.format(picked.resolve().dark, 'hex'); // the dark-adapted color, alpha 0x8
 - The alpha becomes the token's `opacity`, so every variant and every output carries it.
 - An explicit `opacity` wins over the string's alpha.
 - `export()` keeps `keepAlpha`, so `glaze.colorFrom()` reads the alpha again.
-- A raw `base` value is wrapped with plain `glaze.color(value)` and loses its alpha. To keep a translucent base's alpha, pass it as a token: `glaze.color({ from: fill, keepAlpha: true })`.
+- A raw `base` value is wrapped with plain `glaze.color(value)` and loses its alpha. To keep a translucent base's alpha, pass it as a token, `glaze.color({ from: fill, keepAlpha: true })`, with a [`backdrop`](#translucent-bases).
 
 ## `GlazeColorInput`
 
@@ -192,6 +193,7 @@ The structured form: the same definition a theme color would have, with its own 
 | `autoFlip` | `boolean` | The config's `autoFlip` | Mirror out-of-range results instead of clamping. |
 | `opacity` | `number` | `1` | Fixed alpha, 0–1. |
 | `base` | `GlazeColorToken \| GlazeColorValue` | — | See [Pairing colors](#pairing-colors). |
+| `backdrop` | `GlazeColorToken \| GlazeColorValue` | — | Requires `base`. See [Translucent bases](#translucent-bases). |
 | `contrast` | `HCPair<ContrastSpec>` | — | Without `base`, measured against the token's own input color (`hue`, `saturation`, normal `tone`). |
 | `pastel` | `boolean` | The config override's `pastel` (`false`) | Per-color `pastel`. |
 | `role` | `RoleInput` | `'text'` | Fixes APCA polarity. See [Roles on tokens](#roles-on-tokens). |
@@ -360,6 +362,32 @@ const label = glaze.color({
   contrast: 'AA',
 });
 ```
+
+### Translucent bases
+
+A base with an alpha below 1 shows the surface under it, so its own color is not what the text sits on. Set `backdrop` to that surface, and in each scheme Glaze paints the base over it (`source-over` on gamma-encoded sRGB, as browsers paint) and solves `contrast` and a tone delta against the painted color:
+
+```ts
+// A table cell's 30% red fill, from a user or an API, on the page.
+const fill = glaze.color({ from: 'rgb(220 38 38 / 0.3)', keepAlpha: true });
+
+const cellText = glaze.color({
+  from: '#ffffff',
+  base: fill,
+  backdrop: '#ffffff',
+  contrast: 'AA',
+});
+// light: the painted fill is #f5bebe, so the text darkens to #565656 (4.55:1).
+// Without backdrop, the fill is read as opaque red and white text "passes".
+```
+
+- `backdrop` takes a token or a raw value, wrapped like `base`, so a raw page color adapts to dark mode.
+- The backdrop is painted as opaque: its own alpha is ignored.
+- In a scheme where the base is opaque, the base is used as is. A token whose base is opaque everywhere resolves exactly as it would without a `backdrop`.
+- A tone delta steps from the painted color, and in dark it reads that color back through the dark window, as for a `'fixed'` base.
+- `backdrop` without `base` throws: `glaze.color: "backdrop" needs a "base": it is the surface the base is painted over.`
+- `export()` writes the backdrop as its token's snapshot, like the base.
+- To get the painted color itself, for one scheme, use [`glaze.composite()`](./utilities.md#glazecompositetop-bottom).
 
 ### Roles on tokens
 

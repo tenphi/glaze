@@ -36,6 +36,7 @@ import {
   createColorTokenFromValue,
 } from './color-token';
 import { extractOkhslFromValue, isColorValue } from './color-value';
+import { compositeVariant } from './composite';
 import { formatHdrVariant, formatVariant } from './formatters';
 import {
   computeLighting,
@@ -398,6 +399,27 @@ glaze.contrast = function contrast(
       apcaLuminanceFromLinearRgb(b),
     ),
   };
+};
+
+/**
+ * The opaque color a translucent `top` variant paints over `bottom`, as the
+ * browser composites it (`source-over` on gamma-encoded sRGB: 50% black over
+ * white is `#808080`). `bottom` is painted as opaque. Use it per scheme, for
+ * example to measure or export what a translucent fill looks like on the page:
+ *
+ * ```ts
+ * const painted = glaze.composite(fill.resolve().dark, page.resolve().dark);
+ * glaze.format(painted, 'hex');
+ * ```
+ *
+ * To keep text readable on a translucent fill, pair it with `base: fill` and
+ * `backdrop: page` instead, and Glaze solves against the painted color.
+ */
+glaze.composite = function composite(
+  top: ResolvedColorVariant,
+  bottom: ResolvedColorVariant,
+): ResolvedColorVariant {
+  return compositeVariant(top, bottom);
 };
 
 /**
