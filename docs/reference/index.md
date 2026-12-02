@@ -101,7 +101,7 @@ All public types are exported with `import type`.
 | Contrast | `HCPair`, `MinContrast`, `ContrastSpec`, `ContrastPreset`, `ApcaPreset` | [Contrast and high contrast](./contrast.md) |
 | Measuring a pair | `GlazeContrastResult` | [Utilities](./utilities.md#glazecontrasttext-background) |
 | Contrast solver | `ResolvedContrast`, `FindToneForContrastOptions`, `FindToneForContrastResult`, `FindValueForMixContrastOptions`, `FindValueForMixContrastResult` | [Utilities](./utilities.md) |
-| Configuration | `GlazeConfig`, `GlazeConfigOverride`, `GlazeConfigResolved`, `ToneWindow` | [Configuration](./configuration.md) |
+| Configuration | `GlazeConfig`, `GlazeConfigOverride`, `GlazeConfigResolved`, `ToneWindow`, `ToneWindowInput` | [Configuration](./configuration.md) |
 | Color values | `GlazeColorValue`, `HexColor`, `OkhslColor`, `OkhstColor`, `RgbColor`, `OklchColor` | [Color tokens](./color-tokens.md) |
 | Color tokens | `GlazeColorToken`, `GlazeColorInput`, `GlazeFromInput`, `GlazeColorOverrides`, `GlazeColorCssOptions`, `GlazeColorTailwindOptions`, `GlazeColorDtcgResult`, `GlazeColorDtcgResolverOptions`, `GlazeColorTokenExport`, `GlazeColorInputExport`, `GlazeColorOverridesExport` | [Color tokens](./color-tokens.md) |
 | Standalone shadow and glow | `GlazeLightingInput`, `GlazeShadowInput`, `GlazeGlowInput` | [Utilities](./utilities.md) |

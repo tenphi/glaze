@@ -592,11 +592,6 @@ describe('tone window validation', () => {
       'glaze: lightTone eps must be a finite number above 0 and at most 1e6 (got -0.05).',
     ],
     [
-      'missing eps',
-      { lo: 10, hi: 100 },
-      'glaze: lightTone eps must be a finite number above 0 and at most 1e6 (got undefined).',
-    ],
-    [
       'eps above 1e6',
       { lo: 10, hi: 100, eps: 1e15 },
       'glaze: lightTone eps must be a finite number above 0 and at most 1e6 (got 1000000000000000).',
@@ -856,5 +851,88 @@ describe('lighting tuning validation', () => {
     expect(shades({ shadowTuning: unset, glowTuning: unset })).toEqual(
       reference,
     );
+  });
+});
+
+describe('partial tone windows', () => {
+  afterEach(() => {
+    glaze.resetConfig();
+  });
+
+  const window = (lo: number, hi: number, eps = REF_EPS) => ({ lo, hi, eps });
+
+  it('merges a partial window in configure() with the current one', () => {
+    glaze.configure({ darkTone: { hi: 100 } });
+    expect(glaze.getConfig().darkTone).toEqual(window(15, 100));
+    glaze.configure({ darkTone: { eps: 0.1 } });
+    expect(glaze.getConfig().darkTone).toEqual(window(15, 100, 0.1));
+    // A whole object with no eps takes the current eps.
+    glaze.configure({ lightTone: { lo: 5, hi: 95 } });
+    expect(glaze.getConfig().lightTone).toEqual(window(5, 95));
+  });
+
+  it('keeps an instance override live for the fields it leaves out', () => {
+    const theme = glaze(280, 60, { darkTone: { hi: 100 } });
+    theme.colors({ ink: { tone: 0 } });
+    expect(theme.getConfig().darkTone).toEqual(window(15, 100));
+    glaze.configure({ darkTone: [20, 90] });
+    expect(theme.getConfig().darkTone).toEqual(window(20, 100));
+    glaze.configure({ darkTone: false });
+    expect(theme.getConfig().darkTone).toEqual(window(0, 100));
+  });
+
+  it('lets user-picked black flip to white in dark and keeps the app lo', () => {
+    const black = glaze.color('#000000', { darkTone: { hi: 100 } });
+    expect(black.resolve().dark.t).toBeCloseTo(1, 9);
+    const gray = glaze.color('#808080', { darkTone: { hi: 100 } });
+    const before = gray.resolve().dark.t;
+    glaze.configure({ darkTone: [40, 95] });
+    expect(gray.resolve().dark.t).not.toBeCloseTo(before, 6);
+    expect(black.resolve().dark.t).toBeCloseTo(1, 9);
+  });
+
+  it("merges a partial window in extend() with the parent's", () => {
+    const parent = glaze(280, 60, { darkTone: [20, 90] });
+    const child = parent.extend({ config: { darkTone: { hi: 100 } } });
+    expect(child.getConfig().darkTone).toEqual(window(20, 100));
+
+    // Two partial layers stay live for the field neither sets.
+    const loose = glaze(280, 60, { darkTone: { lo: 25 } });
+    const looseChild = loose.extend({ config: { darkTone: { hi: 100 } } });
+    expect(looseChild.getConfig().darkTone).toEqual(window(25, 100));
+    glaze.configure({ darkTone: { eps: 0.2 } });
+    expect(looseChild.getConfig().darkTone).toEqual(window(25, 100, 0.2));
+  });
+
+  it("merges a partial export override with the instance's window", () => {
+    const theme = glaze(280, 60, { darkTone: [20, 90] });
+    theme.colors({ ink: { tone: 0 } });
+    expect(theme.export({ darkTone: { hi: 100 } }).config?.darkTone).toEqual(
+      window(20, 100),
+    );
+  });
+
+  it("merges a value token's partial lightTone with its own default", () => {
+    // A value token preserves its light tone (`lightTone: false`), so a
+    // partial window fills in from [0, 100], not from the global [10, 100].
+    const token = glaze.color('#0a0a0a', { lightTone: { hi: 90 } });
+    expect(token.export().config?.lightTone).toEqual(window(0, 90));
+  });
+
+  it('validates the merged window', () => {
+    expect(() => glaze.configure({ darkTone: { lo: 120 } })).toThrow(
+      'glaze: darkTone lo (120) is above hi (95).',
+    );
+    expect(() =>
+      glaze.configure({ darkTone: { hi: 'x' as unknown as number } }),
+    ).toThrow('glaze: darkTone hi must be a finite number (got "x").');
+    const theme = glaze(280, 60, { darkTone: { eps: 0 } });
+    expect(() => theme.getConfig()).toThrow(/darkTone eps must be/);
+  });
+
+  it('reads a partial window by property access', () => {
+    const partial = Object.create({ hi: 100 }) as { hi: number };
+    const theme = glaze(280, 60, { darkTone: partial });
+    expect(theme.getConfig().darkTone).toEqual(window(15, 100));
   });
 });

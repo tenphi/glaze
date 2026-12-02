@@ -36,7 +36,7 @@ import { GlazeError } from './errors';
 import { showValue } from './hc-pair';
 import { MAX_HEADROOM } from './lighting';
 import type { LightingKind } from './lighting';
-import { normalizeToneWindow } from './okhst';
+import { REF_EPS, normalizeToneWindow } from './okhst';
 import { flushWarnings, warnHeadroomClamped } from './warnings';
 import type { DeferredWarnings } from './warnings';
 import type {
@@ -45,6 +45,7 @@ import type {
   GlazeConfigResolved,
   GlowTuning,
   ToneWindow,
+  ToneWindowInput,
 } from './types';
 
 /**
@@ -123,12 +124,78 @@ export function normalizeDarkDesaturation(value: number): number {
  * caller's array or object later can't reach the config.
  */
 export function normalizeToneWindowInput(
-  win: ToneWindow,
+  win: ToneWindowInput,
   field: 'lightTone' | 'darkTone',
 ): ToneWindow {
   if (win === false) return false;
-  const { lo, hi, eps } = normalizeToneWindow(win, field);
+  const { lo, hi, eps } = normalizeToneWindow(win as ToneWindow, field);
   return Array.isArray(win) ? [lo, hi] : { lo, hi, eps };
+}
+
+/**
+ * Layer a tone window over the one under it. An object is read field by
+ * field (by property access): each of `lo`, `hi`, `eps` it leaves `undefined`
+ * comes from `under`, where `false` reads as `{ lo: 0, hi: 100 }` and an array
+ * as its two ends, both with the reference `eps`. Anything else (an array,
+ * `false`, or a value `normalizeToneWindowInput` will reject) replaces `under`
+ * whole. With no `under`, an object stays partial for a later layer to fill.
+ * Unvalidated: `normalizeToneWindowInput` judges the result.
+ */
+export function layerToneWindow(
+  under: ToneWindowInput | undefined,
+  over: ToneWindowInput | undefined,
+): ToneWindowInput | undefined {
+  if (!isWindowObject(over)) return over === undefined ? under : over;
+  const fields = windowFields(over);
+  if (under === undefined) return fields;
+  const base: Record<string, unknown> =
+    under === false
+      ? { lo: 0, hi: 100, eps: REF_EPS }
+      : Array.isArray(under)
+        ? { lo: under[0], hi: under[1], eps: REF_EPS }
+        : isWindowObject(under)
+          ? windowFields(under)
+          : {};
+  for (const [key, value] of Object.entries(fields)) {
+    if (value !== undefined) base[key] = value;
+  }
+  return base as ToneWindowInput;
+}
+
+/** An object tone window (whole or partial), not an array or `null`. */
+function isWindowObject(
+  win: unknown,
+): win is { lo?: number; hi?: number; eps?: number } {
+  return typeof win === 'object' && win !== null && !Array.isArray(win);
+}
+
+/** An object window's own `lo` / `hi` / `eps`, read by property access. */
+function windowFields(win: { lo?: number; hi?: number; eps?: number }): {
+  lo?: number;
+  hi?: number;
+  eps?: number;
+} {
+  const { lo, hi, eps } = win;
+  return { lo, hi, eps };
+}
+
+/**
+ * Layer one config override over another: `over`'s fields win, as a spread
+ * does, except that a tone window `over` sets as an object merges with
+ * `under`'s window (`layerToneWindow`). For `extend()` and `export(override)`.
+ */
+export function layerConfigOverrides(
+  under: GlazeConfigOverride | undefined,
+  over: GlazeConfigOverride | undefined,
+): GlazeConfigOverride | undefined {
+  if (!under || !over) return over ?? under;
+  const out: GlazeConfigOverride = { ...under, ...over };
+  for (const key of ['lightTone', 'darkTone'] as const) {
+    if (over[key] !== undefined) {
+      out[key] = layerToneWindow(under[key], over[key]);
+    }
+  }
+  return out;
 }
 
 /**
@@ -345,13 +412,11 @@ export function configure(config: GlazeConfig): void {
   const deferred: DeferredWarnings = [];
   const next: GlazeConfigResolved = {
     lightTone: normalizeToneWindowInput(
-      config.lightTone !== undefined
-        ? config.lightTone
-        : globalConfig.lightTone,
+      layerToneWindow(globalConfig.lightTone, config.lightTone)!,
       'lightTone',
     ),
     darkTone: normalizeToneWindowInput(
-      config.darkTone !== undefined ? config.darkTone : globalConfig.darkTone,
+      layerToneWindow(globalConfig.darkTone, config.darkTone)!,
       'darkTone',
     ),
     darkDesaturation: normalizeDarkDesaturation(
@@ -420,11 +485,11 @@ export function mergeConfig(
   const deferred: DeferredWarnings = [];
   const merged: GlazeConfigResolved = {
     lightTone: normalizeToneWindowInput(
-      override.lightTone !== undefined ? override.lightTone : base.lightTone,
+      layerToneWindow(base.lightTone, override.lightTone)!,
       'lightTone',
     ),
     darkTone: normalizeToneWindowInput(
-      override.darkTone !== undefined ? override.darkTone : base.darkTone,
+      layerToneWindow(base.darkTone, override.darkTone)!,
       'darkTone',
     ),
     darkDesaturation: normalizeDarkDesaturation(
@@ -467,10 +532,10 @@ export function freezeConfigForExport(
   instanceLocal?: GlazeConfigOverride,
   exportArg?: GlazeConfigOverride,
 ): GlazeConfigOverride {
-  const effective = mergeConfig(getConfig(), {
-    ...instanceLocal,
-    ...copyConfigOverride(exportArg),
-  });
+  const effective = mergeConfig(
+    getConfig(),
+    layerConfigOverrides(instanceLocal, copyConfigOverride(exportArg)),
+  );
   const out: GlazeConfigOverride = {
     lightTone: effective.lightTone,
     darkTone: effective.darkTone,

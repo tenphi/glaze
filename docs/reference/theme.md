@@ -196,7 +196,8 @@ const wide = primary.extend({ config: { darkTone: [10, 100] } });
 
 - Colors defined with `inherit: false` on the parent are **not** copied into the child (see [`inherit`](./color-definitions.md#inherit)).
 - The child is independent: later changes to the parent don't reach it.
-- Nested objects in `config` (tone windows, `shadowTuning`, `glowTuning`) replace the parent's value wholesale rather than merging field by field: a child `glowTuning` without `headroom` drops the parent's.
+- `shadowTuning` and `glowTuning` in `config` replace the parent's value wholesale rather than merging field by field: a child `glowTuning` without `headroom` drops the parent's.
+- A tone window written as an object with only some fields merges with the parent's window: `{ darkTone: { hi: 100 } }` keeps the parent's `lo` and `eps`. An array or `false` replaces it. See [Partial windows](./configuration.md#partial-windows).
 
 Building status themes with `extend` is walked through in [Designing a palette](../methodology.mdx).
 

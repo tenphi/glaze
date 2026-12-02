@@ -35,6 +35,7 @@ import {
 } from './channels';
 import {
   copyConfigOverride,
+  layerConfigOverrides,
   copyResolvedConfig,
   freezeConfigForExport,
   getConfig,
@@ -267,14 +268,12 @@ export function createTheme(
         : { ...inheritedColors };
 
       // Child inherits the parent override then merges in the per-extend
-      // override, read like a stored one so its getters count too.
-      const mergedConfigOverride: GlazeConfigOverride | undefined =
-        configOverride || options.config
-          ? {
-              ...(configOverride ?? {}),
-              ...(copyConfigOverride(options.config) ?? {}),
-            }
-          : undefined;
+      // override, read like a stored one so its getters count too. A partial
+      // tone window merges with the parent's window.
+      const mergedConfigOverride = layerConfigOverrides(
+        configOverride,
+        copyConfigOverride(options.config),
+      );
 
       return createTheme(childSeed, mergedColors, mergedConfigOverride);
     },

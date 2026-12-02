@@ -637,11 +637,24 @@ export type ToneWindow =
   | [number, number]
   | { lo: number; hi: number; eps: number };
 
+/**
+ * A tone window as you set it: a whole `ToneWindow`, or an object with only
+ * some of `lo`, `hi`, `eps`. Each field an object leaves out comes from the
+ * window it overrides (the live global one for an instance override, the
+ * current one in `configure()`, the parent's in `extend()`), so
+ * `{ darkTone: { hi: 100 } }` moves only the light end of the dark window and
+ * still follows a later `configure({ darkTone })` for `lo` and `eps`. An array
+ * or `false` replaces the window whole.
+ */
+export type ToneWindowInput =
+  | ToneWindow
+  | { lo?: number; hi?: number; eps?: number };
+
 export interface GlazeConfig {
-  /** Light scheme tone window — `[lo, hi]` (default `[10, 100]`), `{ lo, hi, eps }` for advanced eps tuning, or `false` to disable clamping. */
-  lightTone?: ToneWindow;
-  /** Dark scheme tone window — `[lo, hi]` (default `[15, 95]`), `{ lo, hi, eps }`, or `false` to disable clamping. */
-  darkTone?: ToneWindow;
+  /** Light scheme tone window — `[lo, hi]` (default `[10, 100]`), `{ lo, hi, eps }` for advanced eps tuning (any field left out comes from the current window), or `false` to disable clamping. */
+  lightTone?: ToneWindowInput;
+  /** Dark scheme tone window — `[lo, hi]` (default `[15, 95]`), `{ lo, hi, eps }` (any field left out comes from the current window), or `false` to disable clamping. */
+  darkTone?: ToneWindowInput;
   /** Saturation reduction factor for dark scheme (0–1). Default: 0.1. */
   darkDesaturation?: number;
   /**
@@ -759,10 +772,18 @@ export interface GlazeConfigResolved {
  * `false` for a tone window disables clamping (full range at reference eps).
  */
 export interface GlazeConfigOverride {
-  /** Light scheme tone window, or `false` to disable clamping. */
-  lightTone?: ToneWindow;
-  /** Dark scheme tone window, or `false` to disable clamping. */
-  darkTone?: ToneWindow;
+  /**
+   * Light scheme tone window, or `false` to disable clamping. An object with
+   * only some fields merges with the live global window at resolve.
+   */
+  lightTone?: ToneWindowInput;
+  /**
+   * Dark scheme tone window, or `false` to disable clamping. An object with
+   * only some fields merges with the live global window at resolve:
+   * `{ hi: 100 }` lets black flip all the way to white and keeps the global
+   * `lo`.
+   */
+  darkTone?: ToneWindowInput;
   /** Saturation reduction factor for dark scheme (0–1). */
   darkDesaturation?: number;
   /** Whether to auto-flip tone when contrast can't be met. */

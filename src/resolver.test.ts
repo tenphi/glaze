@@ -346,10 +346,10 @@ describe('resolver: dark tone deltas', () => {
       );
     }
 
-    const override: GlazeConfigOverride = {
+    const override = {
       lightTone: { lo: 8, hi: 98, eps: 0.1 },
       darkTone: { lo: 12, hi: 92, eps: 0.02 },
-    };
+    } satisfies GlazeConfigOverride;
     const custom = resolve(ladder(50), override);
     const config = { ...glaze.getConfig(), ...override };
     for (const d of DELTAS) {
@@ -777,7 +777,7 @@ describe('unmapDarkTone', () => {
       [10, 98],
       { lo: 12, hi: 92, eps: 0.02 },
       false,
-    ] as GlazeConfigOverride['darkTone'][]) {
+    ] as ToneWindow[]) {
       for (const contrastLevel of ['auto', 50] as const) {
         const config = {
           ...glaze.getConfig(),
@@ -822,7 +822,7 @@ describe('mapDarkToneUnclamped', () => {
     for (const darkTone of [
       [15, 95],
       { lo: 12, hi: 92, eps: 0.02 },
-    ] as GlazeConfigOverride['darkTone'][]) {
+    ] as ToneWindow[]) {
       const config = { ...glaze.getConfig(), darkTone: darkTone! };
       for (const isHighContrast of [false, true]) {
         // Past the window's ends as well as inside it.

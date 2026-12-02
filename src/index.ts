@@ -34,6 +34,7 @@ export type {
   RgbColor,
   OklchColor,
   ToneWindow,
+  ToneWindowInput,
   RegularColorDef,
   ShadowColorDef,
   GlowColorDef,

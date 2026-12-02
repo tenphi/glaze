@@ -34,6 +34,7 @@
 import { GlazeError } from './errors';
 import {
   copyConfigOverride,
+  layerToneWindow,
   freezeConfigForExport,
   getConfig,
   getConfigVersion,
@@ -143,7 +144,8 @@ function sparseValueFormLocal(
   const own = copyConfigOverride(userOverride);
   return {
     ...own,
-    lightTone: own?.lightTone !== undefined ? own.lightTone : false,
+    // A partial window merges with this default, the window it overrides.
+    lightTone: layerToneWindow(false, own?.lightTone),
   };
 }
 
