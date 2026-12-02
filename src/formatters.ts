@@ -2,7 +2,8 @@
  * Output formatting for resolved color maps.
  *
  * Owns the CSS-string formatter dispatch table (`okhsl` / `rgb` / `hsl` /
- * `oklch`), the HDR glow writer (`formatHdrVariant`: extended `color(srgb …)`,
+ * `oklch`, plus `hex` through `formatHex`: `#rrggbb`, `#rrggbbaa` when
+ * translucent), the HDR glow writer (`formatHdrVariant`: extended `color(srgb …)`,
  * or `color(srgb-linear …)` on request), and the token-map shapes Glaze emits:
  * - `buildTokenMap` — Tasty style-to-state bindings (`#name` keys, state aliases).
  * - `buildFlatTokenMap` — `{ light, dark, ... }` per-variant maps.
@@ -54,7 +55,7 @@ import {
 import { okhstToOkhsl, toneFromY, variantToOkhsl } from './okhst';
 import { hdrToLinearSrgb, hdrToSrgb } from './lighting';
 import { getConfig } from './config';
-import { hcMirrorsNormal } from './hc-pair';
+import { hcMirrorsNormal, showValue } from './hc-pair';
 import type {
   DtcgColorSpace,
   DtcgColorToken,
@@ -159,8 +160,16 @@ export function formatVariant(
   if (format === 'okhst') {
     base = formatOkhst(v.h, v.s, v.t, effectivePastel);
   } else {
+    const writer = formatters[format] as
+      | (typeof formatters)[typeof format]
+      | undefined;
+    if (!writer) {
+      throw new GlazeError(
+        `glaze: unknown color format ${JSON.stringify(format)}. Use 'oklch', 'rgb', 'hsl', 'hex', 'okhsl' or 'okhst'.`,
+      );
+    }
     const { l } = variantToOkhsl(v);
-    base = formatters[format](v.h, v.s, l, effectivePastel);
+    base = writer(v.h, v.s, l, effectivePastel);
   }
 
   if (v.alpha >= 1) return base;
@@ -173,11 +182,38 @@ export function formatVariant(
  * rounded, the channels clamped to sRGB as `srgbToHex` clamps them.
  */
 function formatHex(v: ResolvedColorVariant, pastel: boolean): string {
+  if (!Number.isFinite(v.alpha)) {
+    throw new GlazeError(
+      `glaze: a variant's alpha must be a finite number (got ${v.alpha}).`,
+    );
+  }
   const { h, s, l } = variantToOkhsl(v);
   const hex = srgbToHex(okhslToSrgb(h, s, l, pastel));
   if (v.alpha >= 1) return hex;
   const alpha = Math.round(Math.max(0, v.alpha) * 255);
   return hex + alpha.toString(16).padStart(2, '0');
+}
+
+/**
+ * Throw a `GlazeError` unless `v` is a resolved variant: an object with finite
+ * `h`, `s`, `t` and `alpha`. For the public statics that take a variant a
+ * caller may have built by hand (`glaze.composite()`).
+ */
+export function assertVariant(
+  v: unknown,
+  where: string,
+): asserts v is ResolvedColorVariant {
+  const fields = typeof v === 'object' && v !== null ? v : undefined;
+  const bad = fields
+    ? (['h', 's', 't', 'alpha'] as const).find(
+        (key) => !Number.isFinite((fields as Record<string, unknown>)[key]),
+      )
+    : undefined;
+  if (!fields || bad) {
+    throw new GlazeError(
+      `glaze: ${where} must be a resolved variant with finite h, s, t and alpha (got ${showValue(v)}).`,
+    );
+  }
 }
 
 /**

@@ -1,7 +1,8 @@
 /**
  * glaze:color — resolves one color the way `glaze.color()` does, without a
  * theme file: its value, hue, saturation and tone in light, dark and both
- * high-contrast schemes, and, with a base, its contrast in each scheme.
+ * high-contrast schemes, and, with a base, its contrast in each scheme. With
+ * `--backdrop`, a translucent base is measured as painted over it.
  */
 import {
   fail,
@@ -21,8 +22,10 @@ const USAGE = `Usage: npx -y @harnesspm/cli run glaze:color <color> [--base <col
   or a structured color, such as '{"hue":250,"saturation":80,"tone":45}'
 
 --base      the color it sits on. It adapts like glaze.color(<base>), and the
-            color is measured against it in each scheme (WCAG and APCA). An
-            alpha in it is kept: a translucent base needs --backdrop.
+            color is measured against it in each scheme (WCAG and APCA). For a
+            translucent base, keep its alpha as in code:
+            '{"from":"rgb(220 38 38 / 0.3)","keepAlpha":true}', and add
+            --backdrop.
 --backdrop  the surface under a translucent base, such as the page. The base
             is painted over it in each scheme, as the browser paints it, and
             the color is measured against that.
@@ -115,7 +118,7 @@ function render(result, missed, warnings) {
     out.push('No base: pass --base <color> to measure contrast.');
   } else if (SCHEMES.some((s) => result.schemes[s.key].translucent)) {
     out.push(
-      'A translucent color or base is not measured: pass --backdrop <color> for the surface under the base.',
+      'A translucent color or base is not measured: pass --backdrop <color> for the surface under a translucent base.',
     );
   } else if (result.metric) {
     out.push(

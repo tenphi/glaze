@@ -771,6 +771,19 @@ export interface GlazeConfigResolved {
  *
  * `false` for a tone window disables clamping (full range at reference eps).
  */
+/**
+ * The config an authoring snapshot freezes (`export()`): a config override
+ * whose tone windows are whole, as `export()` always writes them, never
+ * partial. Assignable to `GlazeConfigOverride`.
+ */
+export type GlazeConfigSnapshot = Omit<
+  GlazeConfigOverride,
+  'lightTone' | 'darkTone'
+> & {
+  lightTone?: ToneWindow;
+  darkTone?: ToneWindow;
+};
+
 export interface GlazeConfigOverride {
   /**
    * Light scheme tone window, or `false` to disable clamping. An object with
@@ -863,7 +876,7 @@ export interface GlazeThemeExport {
    * `getConfig() ∪ instance local ∪ exportArg`. May be sparse on legacy
    * snapshots (omitted fields fall through to the live global at restore).
    */
-  config?: GlazeConfigOverride;
+  config?: GlazeConfigSnapshot;
 }
 
 // ============================================================================
@@ -1295,7 +1308,7 @@ export interface GlazeColorTokenExport {
    * exportArg` at call time. Used by `glaze.colorFrom()` to pin
    * deterministic behavior across later `configure()` calls.
    */
-  config?: GlazeConfigOverride;
+  config?: GlazeConfigSnapshot;
 }
 
 /**

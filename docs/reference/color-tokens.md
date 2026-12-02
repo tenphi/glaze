@@ -82,12 +82,12 @@ The literal color forms. They are accepted by `glaze.color()`, by [`from`](./col
 | `OklchColor` | `{ l: 0.85, c: 0.18, h: 152 }` | Same meaning as `oklch()`: L and C 0–1, H in degrees. |
 
 - Function names are case-insensitive. Components can be separated by spaces or commas.
-- An alpha component (`#rrggbbaa`, `#rgba`, `/ 0.8`, or any fourth component, comma- or space-separated) is a number (0–1), a percentage, or `none` (0), clamped to 0–1; anything else throws. It is dropped with a `console.warn`, unless a `glaze.color()` token sets [`keepAlpha`](#keeping-a-colors-alpha). Use [`opacity`](#glazecoloroverrides) otherwise:
+- An alpha component (`#rrggbbaa`, `#rgba`, `/ 0.8`, or any fourth component, comma- or space-separated) is dropped unread, with a `console.warn`, unless a `glaze.color()` token sets [`keepAlpha`](#keeping-a-colors-alpha); then it must be a number (0–1), a percentage, or `none` (0), clamped to 0–1, and anything else throws. Use [`opacity`](#glazecoloroverrides) otherwise:
 
   ```text
   glaze: alpha component dropped from "rgb(1 2 3 4)"; use the color's
-    `opacity`, `keepAlpha: true` on a glaze.color() token, or a
-    transparent mix for translucency.
+    `opacity`, glaze.color({ from, keepAlpha: true }), or a transparent
+    mix for translucency.
   ```
 - Value objects are recognized by their keys: `r`, `g`, `b` → RGB; `l`, `c`, `h` → OKLCh; `h`, `s`, `t` → OKHST; otherwise OKHSL.
 - A hue is a bare number (degrees) or takes `deg`, `turn`, `rad`, or `grad`: `hsl(0.5turn 50% 50%)` has hue 180°.
@@ -116,7 +116,7 @@ Each error is a [`GlazeError`](./configuration.md#glazeerror).
 glaze.isColor(value: unknown): value is GlazeColorValue
 ```
 
-Whether `glaze.color()` accepts `value`: a color string in one of the forms above, alpha included, or a valid value object. It never throws and never warns, so it can screen user input before a call:
+Whether `value` is a `GlazeColorValue` that `glaze.color()` accepts: a color string in one of the forms above, alpha included, or a valid value object. It reads the value as `glaze.color()` does, so an alpha component is not read. It never throws and never warns (any error while reading the value, a throwing getter included, means `false`), so it can screen user input before a call:
 
 ```ts
 glaze.isColor('#7a4dbf');           // true
@@ -172,7 +172,8 @@ glaze.format(picked.resolve().dark, 'hex'); // the dark-adapted color, alpha 0x8
 ```
 
 - The alpha becomes the token's `opacity`, so every variant and every output carries it.
-- An explicit `opacity` wins over the string's alpha.
+- An explicit `opacity` wins over the string's alpha. An alpha of 1 sets no `opacity`, so an opaque `#…ff` from a color picker resolves as the plain color.
+- With `keepAlpha`, the alpha is read as strictly as the other components: one that isn't a number, a percentage or `none` throws (`glaze: invalid component "abc" in "rgb(1 2 3 / abc)".`).
 - `export()` keeps `keepAlpha`, so `glaze.colorFrom()` reads the alpha again.
 - A raw `base` value is wrapped with plain `glaze.color(value)` and loses its alpha. To keep a translucent base's alpha, pass it as a token, `glaze.color({ from: fill, keepAlpha: true })`, with a [`backdrop`](#translucent-bases).
 

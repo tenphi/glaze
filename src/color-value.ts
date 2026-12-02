@@ -5,7 +5,14 @@
  * land here and come out as OKHSL. Split out of `color-token.ts` so both
  * consumers can reach it without an import cycle: standalone `glaze.color()`
  * tokens build on it, and the resolver needs it for a theme color's `from`. It
- * depends on nothing but the color math, which is what keeps that true.
+ * depends on nothing but the color math, `okhst.ts`, `hc-pair.ts`'s
+ * `showValue` and `errors.ts`, which is what keeps that true.
+ *
+ * A string's alpha component is dropped unread, with a warning
+ * (`extractOkhslFromValue`); `readColorValue` keeps it instead, read as
+ * strictly as the other components (`keepAlpha`); `isColorValue` behind
+ * `glaze.isColor` accepts what `glaze.color()` accepts, without throwing or
+ * warning.
  */
 
 import { GlazeError } from './errors';
@@ -15,6 +22,7 @@ import {
   parseHexAlpha,
   srgbToOkhsl,
 } from './okhsl-color-math';
+import { showValue } from './hc-pair';
 import { okhstToOkhsl } from './okhst';
 import type {
   GlazeColorValue,
@@ -116,25 +124,27 @@ function warnDroppedAlpha(input: string): void {
   if (warnedAlpha.size >= 256) warnedAlpha.clear();
   warnedAlpha.add(input);
   console.warn(
-    `glaze: alpha component dropped from "${input}"; use the color's \`opacity\`, \`keepAlpha: true\` on a glaze.color() token, or a transparent mix for translucency.`,
+    `glaze: alpha component dropped from "${input}"; use the color's \`opacity\`, glaze.color({ from, keepAlpha: true }), or a transparent mix for translucency.`,
   );
 }
 
 /**
- * A color read from a value: its OKHSL color, plus the alpha a string gave it
- * (0–1), when it gave one. Value objects have no alpha.
+ * A color string read without its alpha: its OKHSL color, plus the alpha
+ * component as written, when it has one (a hex alpha already as 0–1). The
+ * alpha is read only by a caller that keeps it.
  */
-export interface ReadColor {
+interface ColorStringParts {
   color: OkhslColor;
-  alpha?: number;
+  alpha?: number | string;
 }
 
 /**
- * Parse a color string and keep its alpha, with no warning. Every component is
- * read strictly, the alpha too: a number (0–1) or a percentage, clamped as CSS
- * clamps it, or `none` (0).
+ * Split a color string into its color and its alpha component, as written.
+ * Every color component is read strictly; the alpha is not read at all, so a
+ * string whose alpha is unreadable still parses, as it did before alpha could
+ * be kept.
  */
-export function readColorString(input: string): ReadColor {
+function readColorStringParts(input: string): ColorStringParts {
   if (input.startsWith('#')) {
     const parsed = parseHexAlpha(input);
     if (!parsed) throw new GlazeError(`glaze: invalid hex color "${input}".`);
@@ -155,17 +165,41 @@ export function readColorString(input: string): ReadColor {
     throw new GlazeError(`glaze: expected 3 components in "${input}".`);
   }
   const color = readColorComponents(m[1].toLowerCase(), components, input);
-  return alpha === undefined
-    ? { color }
-    : { color, alpha: clamp01(parseNumberOrPercent(alpha, 1, input)) };
+  return alpha === undefined ? { color } : { color, alpha };
 }
 
 /**
- * Parse a color string. An alpha component is dropped, with a warning once per
- * string: a color's translucency is its `opacity`.
+ * A color read from a value: its OKHSL color, plus the alpha a string gave it
+ * (0–1), when it gave one. Value objects have no alpha.
+ */
+export interface ReadColor {
+  color: OkhslColor;
+  alpha?: number;
+}
+
+/**
+ * Parse a color string and keep its alpha, with no warning. The alpha is read
+ * as strictly as the other components: a number (0–1) or a percentage,
+ * clamped as CSS clamps it, or `none` (0); anything else throws.
+ */
+export function readColorString(input: string): ReadColor {
+  const { color, alpha } = readColorStringParts(input);
+  if (alpha === undefined) return { color };
+  return {
+    color,
+    alpha:
+      typeof alpha === 'number'
+        ? alpha
+        : clamp01(parseNumberOrPercent(alpha, 1, input)),
+  };
+}
+
+/**
+ * Parse a color string. An alpha component is dropped unread, with a warning
+ * once per string: a color's translucency is its `opacity`.
  */
 export function parseColorString(input: string): OkhslColor {
-  const { color, alpha } = readColorString(input);
+  const { color, alpha } = readColorStringParts(input);
   if (alpha !== undefined) warnDroppedAlpha(input);
   return color;
 }
@@ -356,7 +390,7 @@ export function extractOkhslFromValue(value: GlazeColorValue): OkhslColor {
 
 /**
  * Read any `GlazeColorValue` like `extractOkhslFromValue`, but keep a string's
- * alpha instead of warning that it was dropped.
+ * alpha instead of warning that it was dropped (`keepAlpha`).
  */
 export function readColorValue(value: GlazeColorValue): ReadColor {
   if (typeof value === 'string') return readColorString(value);
@@ -364,23 +398,27 @@ export function readColorValue(value: GlazeColorValue): ReadColor {
 }
 
 /**
- * Whether `glaze.color()` accepts `value`: never throws, never warns. Only a
- * `GlazeError` means "not a color"; any other error is rethrown.
+ * Whether `value` is a `GlazeColorValue` that `glaze.color()` accepts, read as
+ * `glaze.color()` reads it (an alpha component is not read). Never throws and
+ * never warns: any error while reading it, a throwing getter included, means
+ * false.
  */
 export function isColorValue(value: unknown): value is GlazeColorValue {
-  if (typeof value !== 'string' && (typeof value !== 'object' || !value)) {
-    return false;
-  }
   try {
-    readColorValue(value as GlazeColorValue);
+    if (typeof value === 'string') readColorStringParts(value);
+    else readColorObject(value as Exclude<GlazeColorValue, string>);
     return true;
-  } catch (error) {
-    if (error instanceof GlazeError) return false;
-    throw error;
+  } catch {
+    return false;
   }
 }
 
 function readColorObject(value: Exclude<GlazeColorValue, string>): OkhslColor {
+  if (typeof value !== 'object' || value === null) {
+    throw new GlazeError(
+      `glaze: a color must be a string or a color object (got ${showValue(value)}).`,
+    );
+  }
   if (Array.isArray(value)) {
     throw new GlazeError(
       'glaze.color: RGB tuple [r, g, b] is no longer supported — use { r, g, b } instead.',

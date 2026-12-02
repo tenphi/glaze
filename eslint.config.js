@@ -16,6 +16,17 @@ export default tseslint.config(
       ],
       '@typescript-eslint/consistent-type-imports': 'error',
       'no-console': ['warn', { allow: ['warn', 'error'] }],
+      // Every error Glaze throws is a GlazeError, so a caller can narrow with
+      // instanceof (src/errors.ts).
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "NewExpression[callee.name=/^(Error|TypeError|RangeError)$/]",
+          message:
+            "Throw a GlazeError (src/errors.ts), so callers can tell Glaze's errors from bugs.",
+        },
+      ],
     },
   },
   {
@@ -23,6 +34,7 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-non-null-assertion': 'off',
+      'no-restricted-syntax': 'off',
     },
   },
   {

@@ -94,7 +94,10 @@ Theme output carries HDR values only with `modes.hdr`; see [HDR output](./output
 Measures a text color on a background, two literal colors: the WCAG 2 ratio and the APCA Lc, scored the way the contrast solver scores them (each in its own luminance, gamut-clamped as the browser paints).
 
 ```ts
-glaze.contrast(text: GlazeColorValue, background: GlazeColorValue): GlazeContrastResult
+glaze.contrast(
+  text: GlazeColorValue | ResolvedColorVariant,
+  background: GlazeColorValue | ResolvedColorVariant,
+): GlazeContrastResult
 
 interface GlazeContrastResult {
   wcag: number; // 1–21, the same either way round
@@ -108,13 +111,14 @@ glaze.contrast('#ffffff', '#000000').apca; // -107.88…: light text on dark
 Math.abs(glaze.contrast(fg, bg).apca) >= APCA_PRESETS.body; // check a preset
 ```
 
-- Both arguments take any [`GlazeColorValue`](./color-tokens.md#glazecolorvalue). An alpha component is dropped with a warning: the pair is measured as opaque. To measure a translucent color, paint it first with [`glaze.composite()`](#glazecompositetop-bottom).
+- Each argument takes any [`GlazeColorValue`](./color-tokens.md#glazecolorvalue), or a resolved variant, read with its own `pastel` flag: `glaze.contrast(text.resolve().dark, page.resolve().dark)`.
+- The pair is measured as opaque: a string's alpha component is dropped with a warning, and a variant's `alpha` is ignored. To measure a translucent color, paint it first with [`glaze.composite()`](#glazecompositetop-bottom) and pass the result.
 - To keep a color readable on another, pair them instead (`base` + `contrast`) and let Glaze solve the tone: see [Pairing colors](./color-tokens.md#pairing-colors). `glaze.contrast()` is for measuring a pair you already have.
 - `measurePair` in the [measuring module](#measuring-module) is this plus the presets the pair passes.
 
 ## `glaze.composite(top, bottom)`
 
-The opaque color a translucent variant paints over another, as the browser composites it: `source-over` on gamma-encoded sRGB, so 50% black over white is `#808080`, not the linear-light `#bcbcbc`. Transparent mixes and shadows use the same model.
+The opaque color a translucent variant paints over another, as the browser composites it: `source-over` on gamma-encoded sRGB, so 50% black over white is the gamma midpoint, `rgb(127.5 127.5 127.5)`, not linear-light gray. Transparent mixes and shadows use the same model.
 
 ```ts
 glaze.composite(top: ResolvedColorVariant, bottom: ResolvedColorVariant): ResolvedColorVariant
@@ -132,6 +136,7 @@ glaze.format(painted, 'hex'); // '#ff7f7f'
 - `bottom` is painted as opaque: its alpha is ignored.
 - An opaque `top` comes back as itself, and a fully transparent one as `bottom`, both with `alpha: 1`.
 - An HDR value (`hdr`) is not composited: the result is SDR.
+- A variant without finite `h`, `s`, `t` (and, for `top`, `alpha`) throws a `GlazeError`.
 - Composite per scheme: pass the same scheme's variants of both colors.
 - To keep a color readable on a translucent fill, pair it instead (`base: fill`, `backdrop: page`, `contrast`): see [Translucent bases](./color-tokens.md#translucent-bases).
 
@@ -720,7 +725,7 @@ inspectColor(g, '#2563eb', { base: '#ffffff', contrast: 'AA' }).schemes.dark;
 | `inspectTheme(g, theme, name, format?)` | `InspectedTheme` | Every color of a theme in the four schemes, and each color with a `base` measured against it. A color with a `contrast` floor gets `pass` per scheme. |
 | `filterThemes(themes, { themes?, colors? })` | `InspectedTheme[]` | Keeps the named themes and, in each, the colors whose name contains any of the parts, plus the base each is measured against. Throws on an unknown theme or when no color matches. |
 | `missesOf(themes)` | `Miss[]` | Every missed floor: theme, color, scheme label, metric, value, target. |
-| `inspectColor(g, input, options?)` | `InspectedColorToken` | One color as `glaze.color()` resolves it: each scheme's value, hue, saturation and tone (0–100), and with a `base` its WCAG and APCA contrast there. Options: `base`, `backdrop`, `contrast` (each replaces the input's own; a raw `base` keeps its alpha), `format`. |
+| `inspectColor(g, input, options?)` | `InspectedColorToken` | One color as `glaze.color()` resolves it: each scheme's value, hue, saturation and tone (0–100), and with a `base` its WCAG and APCA contrast there. Options: `base`, `backdrop`, `contrast` (each replaces the input's own, and is wrapped as `glaze.color()` wraps it: a translucent base keeps its alpha as a token or `{ from, keepAlpha: true }`), `format`. |
 | `measurePair(g, text, background)` | `MeasuredPair` | [`glaze.contrast()`](#glazecontrasttext-background) of two literal colors, and the presets the pair passes. |
 | `parseColor(g, value)` | `ResolvedColorVariant` | The exact light variant of a color value. |
 | `formatVariant(g, variant, format?, pastel?)` | `string` | `glaze.format()`, hex by default (with an alpha byte when translucent). |

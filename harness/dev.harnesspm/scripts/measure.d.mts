@@ -199,8 +199,9 @@ export declare function themesFromObject(
  * a base, each scheme is measured against the base with WCAG and APCA, and a
  * `contrast` floor gets a verdict. A translucent base is measured as painted
  * over the backdrop, or not at all without one. For an input that is not a
- * token, `base`, `backdrop` and `contrast` replace the input's own (a raw base
- * keeps its alpha); a token throws with any of them.
+ * token, `base`, `backdrop` and `contrast` replace the input's own, wrapped
+ * as `glaze.color()` wraps them (a translucent base keeps its alpha as a token
+ * or `{ from, keepAlpha: true }`); a token throws with any of them.
  */
 export declare function inspectColor(
   g: GlazeModule,

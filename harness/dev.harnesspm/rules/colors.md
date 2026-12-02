@@ -14,5 +14,5 @@
 
 ## Colors at runtime
 
-- To keep a color readable on another, including one a user picks, pair them with `glaze.color({ from, base, contrast })`, and add `backdrop` when the base is translucent. Glaze solves the pair in every scheme.
+- To keep a color known only at runtime (one a user picks, or one from data) readable on another, pair them with `glaze.color({ from, base, contrast })`. For a translucent base, pass it as `glaze.color({ from: fill, keepAlpha: true })` and add `backdrop`. Glaze solves the pair in every scheme.
 - Never write luminance, WCAG ratios, sRGB gamma, alpha compositing or hex conversion by hand. Use `glaze.contrast()`, `glaze.composite()`, `glaze.format(variant, 'hex')` and `glaze.isColor()`. `glaze:audit <folder>` finds math written by hand.

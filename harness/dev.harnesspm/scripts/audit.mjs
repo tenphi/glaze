@@ -6,7 +6,7 @@
 import { existsSync } from 'node:fs';
 import { relative } from 'node:path';
 import { fail, parseArgs } from './cli.mjs';
-import { IGNORE_MARK, auditPaths, ruleOf } from './audit-rules.mjs';
+import { auditPaths, ruleOf } from './audit-rules.mjs';
 
 const USAGE = `Usage: npx -y @harnesspm/cli run glaze:audit [<file or folder>...] [--json]
 
@@ -15,14 +15,15 @@ API to use instead:
   - WCAG relative luminance and contrast ratios, sRGB gamma constants,
     Rec. 601 brightness weights → glaze.contrast(), or base + contrast
   - alpha compositing → glaze.composite(), or base + backdrop
-  - hex written byte by byte → glaze.format(variant, 'hex')
+  - hex written byte by byte, or a variant converted to sRGB by hand
+    → glaze.format(variant, 'hex')
   - regular expressions for color strings → glaze.isColor(), keepAlpha
 
 With no path, it reads the current folder. Folders are walked for script and
 component files, skipping node_modules, builds and dot-folders.
 
-A finding you mean to keep: add a ${IGNORE_MARK} comment on its line or
-the line above.
+Each finding is a lead, not a verdict: read the code, and replace it when it
+is color math Glaze does.
 
 --json  print the findings as JSON
 

@@ -9,8 +9,8 @@ const light = (value: string): ResolvedColorVariant =>
 describe('glaze.composite', () => {
   it('paints in gamma-encoded sRGB, as browsers do', () => {
     const halfBlack = { ...light('#000000'), alpha: 0.5 };
-    // 50% black over white is the gamma midpoint (#808080 once rounded), not
-    // linear-light gray (#bcbcbc).
+    // 50% black over white is the gamma midpoint, not linear-light gray
+    // (rgb(188 188 188)).
     expect(
       glaze.format(glaze.composite(halfBlack, light('#ffffff')), 'rgb'),
     ).toBe('rgb(127.5 127.5 127.5)');

@@ -519,7 +519,7 @@ describe('glaze.color value strings', () => {
       theme.resolve();
       expect(warn).toHaveBeenCalledTimes(1);
       expect(warn.mock.calls[0][0]).toBe(
-        'glaze: alpha component dropped from "rgb(10 20 30 / 0.5)"; use the color\'s `opacity`, `keepAlpha: true` on a glaze.color() token, or a transparent mix for translucency.',
+        'glaze: alpha component dropped from "rgb(10 20 30 / 0.5)"; use the color\'s `opacity`, glaze.color({ from, keepAlpha: true }), or a transparent mix for translucency.',
       );
     } finally {
       warn.mockRestore();
@@ -813,6 +813,42 @@ describe('glaze.color keepAlpha', () => {
     expect(glaze.format(token.resolve().light, 'hex')).toBe('#7a4dbf80');
     expect(token.json({ format: 'hex' }).dark).toMatch(/^#[0-9a-f]{6}80$/);
     expect(token.css({ name: 'pick' }).light).toMatch(/ \/ 0\.502\);$/);
+  });
+
+  it('sets no opacity for an alpha of 1, so a floor does not warn', () => {
+    const page = glaze.color('#ffffff');
+    for (const value of [
+      '#336699ff',
+      'rgb(51 102 153 / 1)',
+      'rgb(51 102 153 / 100%)',
+    ]) {
+      const warnings = warningsOf(() => {
+        const token = glaze.color({
+          from: value,
+          keepAlpha: true,
+          base: page,
+          contrast: 'AA',
+        });
+        expect(token.resolve()).toEqual(
+          glaze
+            .color({ from: '#336699', base: page, contrast: 'AA' })
+            .resolve(),
+        );
+      });
+      expect(warnings).toEqual([]);
+    }
+  });
+
+  it('throws for an alpha it cannot read, which the default only drops', () => {
+    for (const value of ['rgb(1 2 3 / abc)', 'rgba(1, 2, 3, x)']) {
+      expect(() => glaze.color({ from: value, keepAlpha: true })).toThrow(
+        /invalid component/,
+      );
+      const warnings = warningsOf(() => {
+        expect(glaze.color(value).resolve().light.alpha).toBe(1);
+      });
+      expect(warnings.join('\n')).toContain('alpha component dropped');
+    }
   });
 
   it('lets an explicit opacity win', () => {

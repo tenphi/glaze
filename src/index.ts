@@ -49,6 +49,7 @@ export type {
   ResolvedHdr,
   GlazeConfig,
   GlazeConfigOverride,
+  GlazeConfigSnapshot,
   GlazeConfigResolved,
   GlazeTheme,
   GlazeThemeExport,

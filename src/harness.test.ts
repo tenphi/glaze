@@ -205,9 +205,12 @@ describe('harness tools', () => {
     const color = inspectColor(
       g,
       { from: '#ffffff', contrast: 'AA' },
-      { base: 'rgb(220 38 38 / 0.3)', backdrop: '#ffffff' },
+      {
+        base: { from: 'rgb(220 38 38 / 0.3)', keepAlpha: true },
+        backdrop: '#ffffff',
+      },
     );
-    // The raw base keeps its alpha; the pair is measured on the painted pink.
+    // The base keeps its alpha; the pair is measured on the painted pink.
     expect(color.schemes.light.base).toBe('#dc26264d');
     expect(color.schemes.light.painted).toBe('#f5bebe');
     for (const scheme of measure.SCHEMES) {
@@ -231,13 +234,23 @@ describe('harness tools', () => {
     expect(own.schemes.dark.painted).toBe(color.schemes.dark.painted);
 
     // Without a backdrop, a translucent base is not measured.
+    const blind = inspectColor(g, '#ffffff', {
+      base: { from: 'rgb(220 38 38 / 0.3)', keepAlpha: true },
+    });
+    expect(blind.schemes.light).toMatchObject({ translucent: true });
+    expect(blind.schemes.light.painted).toBeUndefined();
+
+    // A raw string base drops its alpha, as glaze.color() does: measured
+    // opaque, and the backdrop has nothing to paint.
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     try {
-      const blind = inspectColor(g, '#ffffff', {
-        base: 'rgb(220 38 38 / 0.3)',
+      const raw = inspectColor(g, '#000000', {
+        base: '#ffffff80',
+        backdrop: '#000000',
       });
-      expect(blind.schemes.light).toMatchObject({ translucent: true });
-      expect(blind.schemes.light.painted).toBeUndefined();
+      expect(raw.schemes.light.translucent).toBeUndefined();
+      expect(raw.schemes.light.painted).toBeUndefined();
+      expect(raw.schemes.light.wcag).toBeCloseTo(21, 3);
     } finally {
       warn.mockRestore();
     }
@@ -393,21 +406,47 @@ describe('glaze:audit', () => {
   it.each<[string, string]>([
     ['wcag-luminance', 'const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;'],
     [
+      'wcag-luminance',
+      'const ys = 0.2126729 * r + 0.7151522 * g + 0.072175 * b;',
+    ],
+    [
       'srgb-gamma',
       'const lin = c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;',
     ],
     ['wcag-ratio', 'return (hi + 0.05) / (lo + 0.05);'],
-    [
-      'rec601-luma',
-      'const yiq = (r * 299 + g * 587) / 1000 + .299 * r + .587 * g;',
-    ],
+    ['wcag-ratio', 'return (0.05 + hi) / (0.05 + lo);'],
+    ['rec601-luma', 'const yiq = 0.299 * r + 0.587 * g + 0.114 * b;'],
+    ['rec601-luma', 'const yiq = (r * 299 + g * 587 + b * 114) / 1000;'],
     ['alpha-composite', 'const c = fg * alpha + bg * (1 - alpha);'],
+    ['alpha-composite', 'const c = top * a + under * (1 - a);'],
     ['hex-format', "const hex = n.toString(16).padStart(2, '0');"],
+    ['hex-format', "const hex = ('0' + c.toString(16)).slice(-2);"],
+    [
+      'hex-format',
+      'const hex = ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);',
+    ],
+    [
+      'variant-srgb',
+      'const hex = srgbToHex(okhslToSrgb(h, s, variantToOkhsl(v).l));',
+    ],
     ['color-parse', 'const RE = /^rgba?\\(\\s*(\\d+)/;'],
     ['color-parse', 'const HEX = /^#?([0-9a-f]{6})$/i;'],
+    ['color-parse', 'const HEX = /^#([A-Fa-f0-9]{6})$/;'],
+    ['color-parse', 'const HEX = /^#([a-fA-F0-9]{3}){1,2}$/;'],
     ['color-parse', 'new RegExp("^hsla?\\\\(");'],
-  ])('finds %s', (rule, line) => {
+  ])('finds %s in %s', (rule, line) => {
     expect(rulesIn(line)).toEqual([rule]);
+  });
+
+  it.each([
+    'el.style.opacity = String(1 - opacity);',
+    'const fade = 0.1 - alpha;',
+    'const ratio = (a + 0.05) * 2;',
+    'export const timeout = 0.114;',
+    'const k = 12.92;',
+    'const id = digest.toString(16);',
+  ])('finds nothing in %s', (line) => {
+    expect(auditText(line)).toEqual([]);
   });
 
   it('gives every rule what it finds and the API to use', () => {
@@ -427,7 +466,7 @@ describe('glaze:audit', () => {
 
   it('reports a 1-based line and column, in reading order', () => {
     const findings = auditText(
-      "const hex = n.toString(16).padStart(2, '0');\nconst w = 1 - opacity;",
+      "const hex = n.toString(16).padStart(2, '0');\nconst w = bg * (1 - opacity);",
     );
     expect(findings).toEqual([
       {
@@ -436,18 +475,13 @@ describe('glaze:audit', () => {
         match: '.toString(16).padStart(2',
         rule: 'hex-format',
       },
-      { line: 2, column: 11, match: '1 - opacity', rule: 'alpha-composite' },
+      {
+        line: 2,
+        column: 14,
+        match: '* (1 - opacity)',
+        rule: 'alpha-composite',
+      },
     ]);
-  });
-
-  it('skips a line marked glaze-audit-ignore, and the line after the mark', () => {
-    const text = [
-      'const a = 1 - alpha; // glaze-audit-ignore',
-      '// glaze-audit-ignore: a blend for a canvas fade',
-      'const b = 1 - alpha;',
-      'const c = 1 - alpha;',
-    ].join('\n');
-    expect(auditText(text).map((f) => f.line)).toEqual([4]);
   });
 
   it('walks folders for source files, skipping dependencies and builds', () => {
@@ -459,7 +493,7 @@ describe('glaze:audit', () => {
       };
       const math = 'const y = 0.2126 * r + 0.7152 * g;';
       write('src/a.ts', math);
-      write('src/b.vue', 'const w = 1 - alpha;');
+      write('src/b.vue', 'const w = bg * (1 - alpha);');
       write('src/c.css', math);
       write('src/d.min.js', math);
       write('node_modules/x/index.js', math);

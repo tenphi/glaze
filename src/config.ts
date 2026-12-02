@@ -15,7 +15,11 @@
  * `contrastLevel` clamps to 0–100, `darkDesaturation` to 0–1, and tone windows
  * are checked and clamped by `normalizeToneWindow`; a non-finite value throws.
  * Both entry points treat only `undefined` as "keep" for a tone window, so a
- * `null` throws in either. A glow's HDR `headroom` (`normalizeLightingTuning`,
+ * `null` throws in either. A tone window written as an object may set only
+ * some of `lo` / `hi` / `eps`: `layerToneWindow` fills the rest from the window
+ * under it (the current global in `configure()`, the live global in
+ * `mergeConfig()`), and `layerConfigOverrides` does the same between two
+ * overrides (`extend()`, `export(override)`). A glow's HDR `headroom` (`normalizeLightingTuning`,
  * shared with the per-color and standalone validators) must be a finite number
  * ≥ 0 and clamps to `MAX_HEADROOM` stops with a one-time warning; a `headroom`
  * on shadow tuning throws. Both entry points hold that warning back
@@ -42,6 +46,7 @@ import type { DeferredWarnings } from './warnings';
 import type {
   GlazeConfig,
   GlazeConfigOverride,
+  GlazeConfigSnapshot,
   GlazeConfigResolved,
   GlowTuning,
   ToneWindow,
@@ -409,6 +414,11 @@ export function snapshotConfig(): GlazeConfigResolved {
  * with it does.
  */
 export function configure(config: GlazeConfig): void {
+  if (typeof config !== 'object' || config === null) {
+    throw new GlazeError(
+      `glaze.configure: expected a config object (got ${showValue(config)}).`,
+    );
+  }
   const deferred: DeferredWarnings = [];
   const next: GlazeConfigResolved = {
     lightTone: normalizeToneWindowInput(
@@ -531,12 +541,12 @@ export function mergeConfig(
 export function freezeConfigForExport(
   instanceLocal?: GlazeConfigOverride,
   exportArg?: GlazeConfigOverride,
-): GlazeConfigOverride {
+): GlazeConfigSnapshot {
   const effective = mergeConfig(
     getConfig(),
     layerConfigOverrides(instanceLocal, copyConfigOverride(exportArg)),
   );
-  const out: GlazeConfigOverride = {
+  const out: GlazeConfigSnapshot = {
     lightTone: effective.lightTone,
     darkTone: effective.darkTone,
     darkDesaturation: effective.darkDesaturation,

@@ -32,7 +32,7 @@ theme.colors({
 
 With `modes.hdr`, every method also emits the HDR values of glows past SDR white, next to the SDR ones. See [HDR output](#hdr-output).
 
-[`format`](#color-formats) applies to every method except `dtcg()` and `dtcgResolver()`: `'oklch'`, `'rgb'`, or `'hsl'`, and on `tasty()` also the Tasty-only `'okhsl'` and `'okhst'`. The two DTCG methods emit structured values and take `colorSpace` instead.
+[`format`](#color-formats) applies to every method except `dtcg()` and `dtcgResolver()`: `'oklch'`, `'rgb'`, `'hsl'`, or `'hex'`, and on `tasty()` also the Tasty-only `'okhsl'` and `'okhst'`. The two DTCG methods emit structured values and take `colorSpace` instead.
 
 Every method resolves the theme first (results are cached; see [`theme.resolve()`](./theme.md#themeresolve)). Tokens are emitted in dependency order.
 
@@ -93,7 +93,7 @@ The `format` option picks the color string syntax for `tokens()`, `tasty()`, `js
 | `'oklch'` (default) | `oklch(L C H)` | `oklch(L C H / A)` | Native CSS. `L` and `C` to 4 decimals, `H` to 2. An achromatic color is `oklch(L 0 0)`. Required for [`splitHue`](#hue-channel-splitting-splithue). |
 | `'rgb'` | `rgb(R G B)` | `rgb(R G B / A)` | Channels 0–255 with up to 2 decimals — not rounded to integers, so 8-bit quantization can't shift a solved contrast. |
 | `'hsl'` | `hsl(H S% L%)` | `hsl(H S% L% / A)` | Up to 2 decimals. |
-| `'hex'` | `#rrggbb` | `#rrggbbaa` | Lowercase, 8 bits per channel and for alpha, rounded. For consumers that parse only hex: d3-color (and so Vega), mapbox-gl, canvas, payment widgets. The rounding can move a solved color by half a step per channel: where an exact floor matters, prefer `'rgb'` or `'oklch'`. No [`splitHue`](#hue-channel-splitting-splithue). |
+| `'hex'` | `#rrggbb` | `#rrggbbaa` | Lowercase, 8 bits per channel and for alpha, rounded. For consumers that parse only hex: d3-color (and so Vega), mapbox-gl, canvas, payment widgets. The rounding can move a solved color by half a step per channel, and a hex value read in and written out can come back one step off near the edge of the sRGB gamut (Glaze's color math runs in between): where an exact floor or value matters, prefer `'rgb'` or `'oklch'`. No [`splitHue`](#hue-channel-splitting-splithue). |
 | `'okhsl'` | `okhsl(H S% L%)` | `okhsl(H S% L% / A)` | Glaze's native space; not a CSS function. **[Tasty](https://tasty.style) only** (see the guard below). |
 | `'okhst'` | `okhst(H S% T%)` | `okhst(H S% T% / A)` | OKHSL with the [tone](../okhst.mdx) axis. **Tasty only.** |
 
@@ -155,7 +155,7 @@ theme.tokens();
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `format` | `GlazeColorFormat` | `'oklch'` | `'oklch'`, `'rgb'`, or `'hsl'`. `'okhsl'` / `'okhst'` throw. |
+| `format` | `GlazeColorFormat` | `'oklch'` | `'oklch'`, `'rgb'`, `'hsl'`, or `'hex'`. `'okhsl'` / `'okhst'` throw. |
 | `modes` | `GlazeOutputModes` | Global config (`{ dark: true, highContrast: false, hdr: false }`) | Which variants to include. See [Output modes](#output-modes). |
 
 Variant keys that are not emitted are absent from the result. With `modes.hdr`, each emitted variant map is followed by a dense `<variant>Hdr` map (`light`, `lightHdr`, `dark`, `darkHdr`, …); see [HDR output](#hdr-in-each-exporter).
@@ -183,7 +183,7 @@ theme.tasty();
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `format` | `GlazeColorFormat` | `'oklch'` | Any of the five formats, including the Tasty-only `'okhsl'` and `'okhst'`. |
+| `format` | `GlazeColorFormat` | `'oklch'` | Any of the six formats, including the Tasty-only `'okhsl'` and `'okhst'`. |
 | `modes` | `GlazeOutputModes` | Global config | Which variants to include, and whether to add HDR keys. |
 | `states.dark` | `string` | Global `states.dark` (`'@media(prefers-color-scheme: dark)'`) | State alias for the dark variant. |
 | `states.highContrast` | `string` | Global `states.highContrast` (`'@media(prefers-contrast: more)'`) | State alias for the light high-contrast variant. |
@@ -272,7 +272,7 @@ theme.css();
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `format` | `GlazeColorFormat` | `'oklch'` | `'oklch'`, `'rgb'`, or `'hsl'`. `'okhsl'` / `'okhst'` throw. |
+| `format` | `GlazeColorFormat` | `'oklch'` | `'oklch'`, `'rgb'`, `'hsl'`, or `'hex'`. `'okhsl'` / `'okhst'` throw. |
 | `suffix` | `string` | `'-color'` | Appended to each property name. Pass `''` for bare names (`--surface`). With `splitHue`, a suffix that lands a value on a hue var (`'-hue'`) throws; see [Variable names](#variable-names). |
 | `splitHue` | `boolean` | `false` | Emit hue as separate `--*-hue` properties referenced with `var()`. Throws unless `format` is `'oklch'`. See [`splitHue`](#hue-channel-splitting-splithue). |
 | `name` | `string` | `'theme'` | Base name of the theme-level hue var (`--theme-hue`). Used only with `splitHue`. `palette.css()` has no `name`: it uses each theme's name. |
@@ -451,7 +451,7 @@ A Tailwind CSS v4 `@theme` block (the light baseline) plus dark and high-contras
 
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
-| `format` | `GlazeColorFormat` | `'oklch'` | `'oklch'`, `'rgb'`, or `'hsl'`. `'okhsl'` / `'okhst'` throw. |
+| `format` | `GlazeColorFormat` | `'oklch'` | `'oklch'`, `'rgb'`, `'hsl'`, or `'hex'`. `'okhsl'` / `'okhst'` throw. |
 | `namespace` | `string` | `'color-'` | Custom property namespace, forming `--<namespace><name>` (e.g. `--color-surface`). Named `namespace` so it doesn't clash with the palette's theme `prefix` option. |
 | `darkSelector` | `string` | `'.dark'` | Selector wrapping the dark overrides. An at-rule such as `'@media (prefers-color-scheme: dark)'` drives dark mode from the OS preference. |
 | `highContrastSelector` | `string` | `'.high-contrast'` | Selector wrapping the light high-contrast overrides. |

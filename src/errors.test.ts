@@ -80,6 +80,9 @@ describe('glaze.isColor', () => {
     'okhsl(120 0.5 0.5)',
     'okhst(120 0.5 0.5)',
     'oklch(0.6 0.1 250 / 0.4)',
+    // glaze.color() drops an alpha it can't read, with a warning.
+    'rgb(10 20 30 / abc)',
+    'rgb(10 20 30 / 0.5 0.6)',
     { r: 10, g: 20, b: 30 },
     { h: 120, s: 0.5, l: 0.5 },
     { h: 120, s: 0.5, t: 0.5 },
@@ -94,8 +97,6 @@ describe('glaze.isColor', () => {
     '#12345',
     '#1z2z3z',
     ' #fff',
-    'rgb(10 20 30 / abc)',
-    'rgb(10 20 30 / 0.5 0.6)',
     'oklch(0.6 0.1 250deg 0.4 1)',
     '',
     { h: 120, s: 50, l: 50 },
@@ -120,6 +121,26 @@ describe('glaze.isColor', () => {
     } finally {
       warn.mockRestore();
     }
+  });
+
+  it('returns false when reading the value throws', () => {
+    const getter = {
+      get r(): number {
+        throw new RangeError('boom');
+      },
+      g: 1,
+      b: 1,
+    };
+    const trap = new Proxy(
+      {},
+      {
+        has() {
+          throw new TypeError('boom');
+        },
+      },
+    );
+    expect(glaze.isColor(getter)).toBe(false);
+    expect(glaze.isColor(trap)).toBe(false);
   });
 
   it('agrees with glaze.color() on what it accepts', () => {
@@ -147,11 +168,39 @@ describe('glaze.isColor', () => {
   });
 });
 
-describe('color string alpha', () => {
-  it('rejects an alpha component that is not a number, percentage or none', () => {
-    for (const value of ['rgb(1 2 3 / abc)', 'rgba(1, 2, 3, x)']) {
-      expect(() => glaze.color(value)).toThrow(GlazeError);
-      expect(() => glaze.color(value)).toThrow(/invalid component/);
-    }
+describe('GlazeError at the public entry points', () => {
+  const v = glaze.color('#7a4dbf').resolve().light;
+
+  it.each<[string, () => unknown]>([
+    ['glaze.color(null)', () => glaze.color(null as never)],
+    ['glaze.color(42)', () => glaze.color(42 as never)],
+    ['glaze.contrast(null, …)', () => glaze.contrast(null as never, '#fff')],
+    ['glaze.configure(null)', () => glaze.configure(null as never)],
+    ["glaze.format(v, 'xyz')", () => glaze.format(v, 'xyz' as never)],
+    ['glaze.format(null)', () => glaze.format(null as never, 'hex')],
+    [
+      "glaze.format(NaN alpha, 'hex')",
+      () => glaze.format({ ...v, alpha: NaN }, 'hex'),
+    ],
+    [
+      'glaze.composite(undefined, v)',
+      () => glaze.composite(undefined as never, v),
+    ],
+    [
+      'glaze.composite(no alpha, v)',
+      () => glaze.composite({ h: 0, s: 0, t: 0 } as never, v),
+    ],
+    [
+      'glaze.colorFrom() with a null input',
+      () =>
+        glaze.colorFrom({
+          kind: 'color',
+          version: 2,
+          form: 'value',
+          input: null,
+        } as never),
+    ],
+  ])('%s throws a GlazeError', (_label, call) => {
+    expect(thrownBy(call)).toBeInstanceOf(GlazeError);
   });
 });

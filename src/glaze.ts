@@ -9,20 +9,17 @@
  * - `lighting.ts` — shadow / glow solver (`glaze.shadow`, `glaze.glow`,
  *   including a glow's HDR value)
  * - `formatters.ts` — variant → string (`glaze.format`, `glaze.formatHdr`)
+ * - `color-value.ts` — color value parsing (`glaze.isColor`)
+ * - `contrast-solver.ts` — `measureContrast` (`glaze.contrast`)
+ * - `composite.ts` — browser compositing (`glaze.composite`)
  * - `config.ts` — global config singleton
  * - `serialize.ts` — authoring export type guards / version checks
+ * - `errors.ts` — `GlazeError`, which every `throw` here uses
  */
 
 import { GlazeError } from './errors';
-import {
-  apcaLuminanceFromLinearRgb,
-  contrastRatioFromLuminance,
-  gamutClampedLuminance,
-  okhslToLinearSrgb,
-  parseHex,
-  srgbToOkhsl,
-} from './okhsl-color-math';
-import { apcaContrast } from './contrast-solver';
+import { parseHex, srgbToOkhsl } from './okhsl-color-math';
+import { measureContrast } from './contrast-solver';
 import {
   configure as configureImpl,
   getConfig,
@@ -230,6 +227,11 @@ glaze.color = function color(
   if (typeof input === 'string') {
     return createColorTokenFromValue(input, undefined, config);
   }
+  if (typeof input !== 'object' || input === null) {
+    throw new GlazeError(
+      `glaze.color: expected a color value or an input object (got ${showValue(input)}).`,
+    );
+  }
 
   // Object inputs — discriminate by key presence
   const obj = input as object;
@@ -323,6 +325,11 @@ glaze.format = function format(
   colorFormat?: GlazeColorFormat,
   pastel?: boolean,
 ): string {
+  if (typeof variant !== 'object' || variant === null) {
+    throw new GlazeError(
+      `glaze.format: expected a resolved variant (got ${showValue(variant)}).`,
+    );
+  }
   return formatVariant(variant, colorFormat, pastel);
 };
 
@@ -364,10 +371,11 @@ glaze.isColor = function isColor(value: unknown): value is GlazeColorValue {
 };
 
 /**
- * Measure a text color on a background, both literal colors (any
- * `GlazeColorValue`): the WCAG 2 ratio and the signed APCA Lc, scored the way
- * the contrast solver scores them. An alpha component is dropped with a
- * warning: the pair is measured as opaque.
+ * Measure a text color on a background: the WCAG 2 ratio and the signed APCA
+ * Lc, scored the way the contrast solver scores them. Each takes a color value
+ * or a resolved variant (read with its `pastel` flag). The pair is measured as
+ * opaque: a string's alpha is dropped with a warning and a variant's alpha is
+ * ignored, so paint a translucent color first with `glaze.composite()`.
  *
  * To keep a color readable on another, pair them instead (`base` +
  * `contrast`) and let Glaze solve it; this is for measuring a pair you
@@ -377,34 +385,21 @@ glaze.isColor = function isColor(value: unknown): value is GlazeColorValue {
  * ```ts
  * glaze.contrast('#777777', '#ffffff'); // { wcag: 4.478…, apca: 71.11… }
  * glaze.contrast('#ffffff', '#000000').apca; // negative: light on dark
+ * glaze.contrast(text.resolve().dark, page.resolve().dark).wcag;
  * ```
  */
 glaze.contrast = function contrast(
-  text: GlazeColorValue,
-  background: GlazeColorValue,
+  text: GlazeColorValue | ResolvedColorVariant,
+  background: GlazeColorValue | ResolvedColorVariant,
 ): GlazeContrastResult {
-  const linear = (value: GlazeColorValue): [number, number, number] => {
-    const { h, s, l } = extractOkhslFromValue(value);
-    return okhslToLinearSrgb(h, s, l);
-  };
-  const t = linear(text);
-  const b = linear(background);
-  return {
-    wcag: contrastRatioFromLuminance(
-      gamutClampedLuminance(t),
-      gamutClampedLuminance(b),
-    ),
-    apca: apcaContrast(
-      apcaLuminanceFromLinearRgb(t),
-      apcaLuminanceFromLinearRgb(b),
-    ),
-  };
+  return measureContrast(text, background);
 };
 
 /**
  * The opaque color a translucent `top` variant paints over `bottom`, as the
  * browser composites it (`source-over` on gamma-encoded sRGB: 50% black over
- * white is `#808080`). `bottom` is painted as opaque. Use it per scheme, for
+ * white is the gamma midpoint, `rgb(127.5 127.5 127.5)`). `bottom` is painted
+ * as opaque. Use it per scheme, for
  * example to measure or export what a translucent fill looks like on the page:
  *
  * ```ts

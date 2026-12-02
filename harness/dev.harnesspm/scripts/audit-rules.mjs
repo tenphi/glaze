@@ -37,76 +37,98 @@ export const SKIPPED_DIRS = new Set([
   '.cache',
 ]);
 
-/** A comment that silences the audit on its own line and the next one. */
-export const IGNORE_MARK = 'glaze-audit-ignore';
-
 const CONTRAST = 'glaze.contrast(text, background) to measure a pair';
 const PAIRING =
   "glaze.color({ from, base, contrast: 'AA' }) to keep one color readable on another";
 
-/** A number literal, not part of a longer one (`0.2126`, `.2126`). */
-const constant = (digits) =>
-  new RegExp(`(?<![\\d.])0?${digits.replace('.', '\\.')}(?!\\d)`, 'g');
+/** A number literal, not part of a longer one (`0.2126`, `.2126`, `299`). */
+const constant = (literal) => {
+  const body = literal.startsWith('.')
+    ? `0?${literal.replace('.', '\\.')}`
+    : literal.replace('.', '\\.');
+  return new RegExp(`(?<![\\d.])${body}(?![\\d.]*\\d)`, 'g');
+};
 
 /**
  * Each rule: what it finds, what replaces it, and how it matches a line.
- * `constants` rules flag a file only when it holds at least two of their
- * constants, so a lone `0.114` elsewhere is not a finding.
+ * `constants` rules flag a file only when it holds at least two different
+ * constants of the rule, so a lone `0.114` elsewhere is not a finding.
  */
 export const AUDIT_RULES = [
   {
     id: 'wcag-luminance',
-    finds: 'WCAG relative luminance (0.2126 R + 0.7152 G + 0.0722 B)',
+    finds: 'relative luminance (0.2126 R + 0.7152 G + 0.0722 B)',
     use: `${CONTRAST}, or ${PAIRING}`,
-    constants: ['.2126', '.7152', '.0722'].map(constant),
+    // WCAG's weights, and APCA's longer ones.
+    constants: [
+      '.2126',
+      '.7152',
+      '.0722',
+      '.2126729',
+      '.7151522',
+      '.0721750',
+    ].map(constant),
   },
   {
     id: 'srgb-gamma',
     finds: 'sRGB gamma conversion (0.04045, 12.92, 1.055)',
     use: `${CONTRAST}; glaze.composite(top, bottom) to paint one color over another`,
-    constants: ['.04045', '.03928', '12.92', '1.055'].map((digits) =>
-      digits.startsWith('.')
-        ? constant(digits)
-        : new RegExp(`(?<![\\d.])${digits.replace('.', '\\.')}(?!\\d)`, 'g'),
-    ),
+    constants: ['.04045', '.03928', '12.92', '1.055'].map(constant),
   },
   {
     id: 'wcag-ratio',
     finds: 'WCAG contrast ratio ((L1 + 0.05) / (L2 + 0.05))',
     use: `glaze.contrast(text, background).wcag, or ${PAIRING}`,
-    pattern: /\+\s*0?\.05\s*\)\s*\/\s*\(/g,
+    pattern:
+      /\+\s*0?\.05\s*\)\s*\/\s*\(|\(\s*0?\.05\s*\+[^)]*\)\s*\/\s*\(\s*0?\.05\s*\+/g,
   },
   {
     id: 'rec601-luma',
-    finds: 'perceived brightness (0.299 R + 0.587 G + 0.114 B)',
+    finds:
+      'perceived brightness (0.299 R + 0.587 G + 0.114 B, or 299 / 587 / 114)',
     use: `${PAIRING}; ${CONTRAST}`,
-    constants: ['.299', '.587', '.114'].map(constant),
+    constants: ['.299', '.587', '.114', '299', '587', '114'].map(constant),
   },
   {
     id: 'alpha-composite',
-    finds: 'alpha compositing (c × a + under × (1 − a))',
+    finds: 'alpha compositing (top × a + under × (1 − a))',
     use: 'glaze.composite(top, bottom), or a backdrop next to the base on glaze.color() to pair on a translucent fill',
-    pattern: /\b1\s*-\s*(?:alpha|opacity)\b/gi,
+    // `(1 - a)` multiplied by something, so a bare `1 - opacity` fade is not it.
+    pattern:
+      /\*\s*\(\s*1\s*-\s*(?:a|alpha|opacity)\s*\)|\(\s*1\s*-\s*(?:a|alpha|opacity)\s*\)\s*\*/gi,
   },
   {
     id: 'hex-format',
-    finds: 'hand-written hex (byte.toString(16).padStart(2, …))',
-    use: "glaze.format(variant, 'hex')",
-    pattern: /\.toString\(\s*16\s*\)\s*\.padStart\(\s*2\b/g,
+    finds: 'bytes written as hex (n.toString(16) padded to 2 digits)',
+    use: "glaze.format(variant, 'hex') when the bytes are a color",
+    pattern:
+      /\.toString\(\s*16\s*\)\s*\)?\s*\.(?:padStart\(\s*2\b|slice\(\s*-?\s*[12]\b|substr(?:ing)?\()/g,
+  },
+  {
+    id: 'variant-srgb',
+    finds:
+      'a variant converted to sRGB by hand (variantToOkhsl, okhslToSrgb, srgbToHex)',
+    use: "glaze.format(variant, 'hex') or glaze.format(variant, 'rgb')",
+    constants: [
+      /\bvariantToOkhsl\s*\(/g,
+      /\bokhslToSrgb\s*\(/g,
+      /\bsrgbToHex\s*\(/g,
+    ],
   },
   {
     id: 'color-parse',
     finds: 'a regular expression for color strings',
     use: 'glaze.isColor(value) to check one; glaze.color({ from: value, keepAlpha: true }) to read one with its alpha',
+    // `rgba?\(` and friends, or `#` before a character class of hex digits,
+    // in any order and case (`[0-9a-f]`, `[A-Fa-f0-9]`, `[\da-f]`).
     pattern:
-      /(?:rgba?|hsla?|oklch|okhsl)\??\\+\(|#\??\(?\[(?:0-9a-f|a-f0-9|\\da-f|a-f\\d)/gi,
+      /(?:rgba?|hsla?|oklch|okhsl)\??\\+\(|#\??\(?\[(?=[^\]]*a-f)(?=[^\]]*(?:0-9|\\d))[^\]]*\]/gi,
   },
 ];
 
 /**
  * Every finding in one file's text: `{ line, column, rule, match }`, 1-based,
- * in reading order. A line with `glaze-audit-ignore` on it, or on the line
- * above, is skipped.
+ * in reading order.
  */
 export function auditText(text) {
   const lines = text.split(/\r?\n/);
@@ -116,9 +138,6 @@ export function auditText(text) {
     const hits = [];
     const seen = new Set();
     lines.forEach((line, i) => {
-      if (line.includes(IGNORE_MARK) || lines[i - 1]?.includes(IGNORE_MARK)) {
-        return;
-      }
       patterns.forEach((pattern, p) => {
         for (const m of line.matchAll(pattern)) {
           hits.push({ line: i + 1, column: m.index + 1, match: m[0] });

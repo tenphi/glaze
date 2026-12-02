@@ -77,8 +77,8 @@ The input to `glaze.configure()`. Every field is optional.
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `lightTone` | `ToneWindow` | `[10, 100]` | Light-scheme [tone window](#tone-windows). Bypassed by high-contrast variants and `mode: 'static'` colors; widened by `contrastLevel`. Endpoints clamp to 0–100; an inverted or non-finite window throws. |
-| `darkTone` | `ToneWindow` | `[15, 95]` | Dark-scheme tone window. Same bypasses, widening, and validation. |
+| `lightTone` | `ToneWindowInput` | `[10, 100]` | Light-scheme [tone window](#tone-windows); a [partial one](#partial-windows) merges with the current window. Bypassed by high-contrast variants and `mode: 'static'` colors; widened by `contrastLevel`. Endpoints clamp to 0–100; an inverted or non-finite window throws. |
+| `darkTone` | `ToneWindowInput` | `[15, 95]` | Dark-scheme tone window; a partial one merges with the current window. Same bypasses, widening, and validation. |
 | `darkDesaturation` | `number` | `0.1` | Fraction (0–1) of saturation removed in `dark` and `darkContrast`. Clamps to 0–1; non-finite numbers throw. See [Saturation](#saturation). |
 | `states.dark` | `string` | `'@media(prefers-color-scheme: dark)'` | State key for dark variants in [`tasty()`](./output.md#state-aliases) output. |
 | `states.highContrast` | `string` | `'@media(prefers-contrast: more)'` | State key for high-contrast variants in `tasty()` output. |
@@ -192,8 +192,8 @@ A `GlazeConfigOverride` overrides resolve-relevant fields for one theme or color
 
 | Field | Type | Falls back to | Description |
 | --- | --- | --- | --- |
-| `lightTone` | `ToneWindow` | global `lightTone` | Light tone window, or `false` for the full range. Validated and clamped like the global one when the instance resolves. |
-| `darkTone` | `ToneWindow` | global `darkTone` | Dark tone window, or `false` for the full range. Validated the same way. |
+| `lightTone` | `ToneWindowInput` | global `lightTone` | Light tone window, or `false` for the full range. A [partial one](#partial-windows) merges with the live global window. Validated and clamped like the global one when the instance resolves. |
+| `darkTone` | `ToneWindowInput` | global `darkTone` | Dark tone window, or `false` for the full range. A partial one merges with the live global window. Validated the same way. |
 | `darkDesaturation` | `number` | global `darkDesaturation` | Dark saturation reduction (0–1). Clamps to 0–1 when the instance resolves; non-finite numbers throw. |
 | `autoFlip` | `boolean` | global `autoFlip` | Default for each color's `autoFlip`. |
 | `inferRole` | `boolean` | global `inferRole` | Name-based role inference. |
@@ -355,6 +355,8 @@ try {
 
 - `name` is `'GlazeError'`. Check it when two copies of the package may meet (an ESM and a CommonJS build), where `instanceof` can't see the other copy's class.
 - A wrapped error keeps the original as its `cause`: a theme color's invalid `from` throws a `GlazeError` whose `cause` is the parser's.
+- Input of the wrong JavaScript type at a public entry point, such as `glaze.color(null)`, `glaze.configure(null)` or an unknown `format` name, throws a `GlazeError` too, not a `TypeError`.
+- The [measuring module](./utilities.md#measuring-module) of the agent tools is not the library: its own errors are plain `Error`s.
 - To screen a color without a `try`, use [`glaze.isColor(value)`](./color-tokens.md#glazeiscolorvalue).
 
 ### Errors
@@ -397,7 +399,7 @@ Every place that takes a `GlazeColorValue` — a theme color's `from`, `glaze.co
 | Hex of the wrong length (not 3, 4, 6, or 8 digits) or with non-hex digits | `glaze: invalid hex color "#zzz".` |
 | A string that isn't hex or `rgb()` / `rgba()` / `hsl()` / `hsla()` / `okhsl()` / `okhst()` / `oklch()` (named colors included) | `glaze: unsupported color string "red".` |
 | A color function without exactly 3 components (alpha aside) | `glaze: expected 3 components in "rgb(1 2)".` |
-| A color-function component that isn't a number (or `none`), or has a unit it can't take; an alpha component included | `glaze: invalid component "abc" in "hsl(abc 50% 50%)".` |
+| A color-function component that isn't a number (or `none`), or has a unit it can't take (an alpha component only with `keepAlpha`) | `glaze: invalid component "abc" in "hsl(abc 50% 50%)".` |
 | `{ h, s, l }` with a non-finite field | `glaze.color: OkhslColor h/s/l must be finite numbers.` |
 | `{ h, s, l }` with `s` or `l` above 1.5 | `glaze.color: OkhslColor s/l must be in 0–1 range. Did you mean the structured form { hue, saturation, tone } (which uses 0–100)?` |
 | `{ h, s, l }`, `{ h, s, t }`, or `{ l, c, h }` with a 0–1 field below 0 | `glaze.color: OkhslColor s must be 0 or more (got -0.1).` (`OkhstColor` / `OklchColor` likewise) |
@@ -557,8 +559,8 @@ Emitted during validation. For a translucent color with a floor, use a [transpar
 
 ```text
 glaze: alpha component dropped from "#ffffff80"; use the color's
-  `opacity`, `keepAlpha: true` on a glaze.color() token, or a
-  transparent mix for translucency.
+  `opacity`, glaze.color({ from, keepAlpha: true }), or a transparent
+  mix for translucency.
 ```
 
 Any color string Glaze parses — a `from` value, a `glaze.color()` value, or a `glaze.shadow()` / `glaze.glow()` input — keeps only its color. Use `opacity` on a regular color, or a transparent mix, for translucency. A `glaze.color()` token keeps the string's alpha as its opacity with [`keepAlpha: true`](./color-tokens.md#keeping-a-colors-alpha), and doesn't warn.

@@ -4,16 +4,21 @@
  * `backdrop` makes it measure against.
  *
  * Compositing is `source-over` on gamma-encoded sRGB, as browsers paint it
- * (50% black over white is `#808080`): the same model transparent mixes and
- * shadows / glows use. The result is opaque and in standard (non-pastel)
+ * (50% black over white is the gamma midpoint, `rgb(127.5 127.5 127.5)`, not
+ * linear-light gray): `compositeOverGamma`, the model transparent mixes and
+ * shadows / glows use too. The result is opaque and in standard (non-pastel)
  * OKHSL, read back from the painted sRGB.
  */
 
-import { okhslToSrgb, srgbToOkhsl } from './okhsl-color-math';
+import { SCHEMES, assertVariant } from './formatters';
+import {
+  compositeOverGamma,
+  okhslToSrgb,
+  srgbToOkhsl,
+  toDisplayGamma,
+} from './okhsl-color-math';
 import { okhslToOkhst, variantToOkhsl } from './okhst';
 import type { ResolvedColor, ResolvedColorVariant } from './types';
-
-const SCHEMES = ['light', 'dark', 'lightContrast', 'darkContrast'] as const;
 
 /** A variant's gamma-encoded sRGB, clamped to 0–1, with its own pastel flag. */
 function srgbOf(v: ResolvedColorVariant): [number, number, number] {
@@ -26,19 +31,19 @@ function srgbOf(v: ResolvedColorVariant): [number, number, number] {
  * (its alpha is ignored). An opaque `top` comes back as itself, and a fully
  * transparent one as `bottom`, both with `alpha: 1`, so nothing round-trips
  * through sRGB when it doesn't have to. An HDR value is not composited: the
- * result is SDR.
+ * result is SDR. A variant without finite `h`, `s`, `t` and `alpha` throws.
  */
 export function compositeVariant(
   top: ResolvedColorVariant,
   bottom: ResolvedColorVariant,
 ): ResolvedColorVariant {
+  assertVariant(top, 'glaze.composite() top');
+  assertVariant({ ...bottom, alpha: 1 }, 'glaze.composite() bottom');
   if (top.alpha >= 1) return opaque(top);
   if (top.alpha <= 0) return opaque(bottom);
-  const over = srgbOf(top);
-  const under = srgbOf(bottom);
-  const painted = under.map(
-    (channel, i) => channel + (over[i] - channel) * top.alpha,
-  ) as [number, number, number];
+  const painted = toDisplayGamma(
+    compositeOverGamma(srgbOf(bottom), srgbOf(top), top.alpha),
+  );
   const [h, s, l] = srgbToOkhsl(painted);
   const { t } = okhslToOkhst({ h, s, l });
   return { h, s, t, alpha: 1, pastel: false };

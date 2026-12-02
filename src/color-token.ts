@@ -15,6 +15,12 @@
  * resolver reads a base under another dark window back through the link's
  * own). The hook's result is cached per pass with the token's resolve.
  *
+ * With a `backdrop`, a translucent base is painted over it in each scheme
+ * (`paintOver`) before the token resolves against it, and a painted base
+ * resolves without the base's hook: the resolver reads the painted color's dark
+ * tone back through the window. With `keepAlpha`, a value string's alpha below
+ * 1 becomes the token's `opacity` (`readValueInput`).
+ *
  * A token's role is pinned here rather than left to the resolver's chain: an
  * explicit `role`, else `'text'`. The token is the foreground against its
  * anchor — its `base`, or the hidden seed holding its own input color — and
@@ -836,8 +842,10 @@ export function createColorTokenFromValue(
 }
 
 /**
- * Read a value-form token's color. With `keepAlpha`, a string's alpha becomes
- * the def's `opacity` unless the options set one, and nothing warns; the
+ * Read a value-form token's color. With `keepAlpha`, a string's alpha below 1
+ * becomes the def's `opacity` unless the options set one, and nothing warns
+ * (an alpha of 1 sets nothing, so it can't trip the contrast-and-opacity
+ * warning); the
  * options themselves stay as given, so `export()` keeps `keepAlpha` and a
  * restored token reads the alpha again.
  */
@@ -850,7 +858,7 @@ function readValueInput(
   }
   const { color, alpha } = readColorValue(value);
   const defOptions =
-    alpha !== undefined && options.opacity === undefined
+    alpha !== undefined && alpha < 1 && options.opacity === undefined
       ? { ...options, opacity: alpha }
       : options;
   return { main: color, defOptions };

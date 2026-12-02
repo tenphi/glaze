@@ -283,7 +283,7 @@ const restored = glaze.themeFrom(JSON.parse(JSON.stringify(snapshot)));
 | `colors` | `ColorMap` | Deep clone of the color definitions. |
 | `config` | `GlazeConfigOverride` | Frozen effective config (below). May be sparse on legacy input; omitted fields then follow the live global config. |
 
-**What the config freeze contains.** `export()` merges, later wins: the live global config, then the theme's own override, then the `override` argument. From that merge it writes:
+**What the config freeze contains.** `export()` merges, later wins: the live global config, then the theme's own override, then the `override` argument (a [partial tone window](./configuration.md#partial-windows) merges with the window under it). From that merge it writes, typed as `GlazeConfigSnapshot` (whole tone windows):
 
 | Field | Frozen |
 | --- | --- |

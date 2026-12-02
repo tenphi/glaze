@@ -297,8 +297,10 @@ function withOverrides(input, overrides) {
  *
  * `input` is a token or anything `glaze.color()` takes. For an input that is
  * not a token, `base` and `backdrop` (each a token, or anything
- * `glaze.color()` takes; a raw base keeps its alpha) and `contrast` replace
- * the input's own.
+ * `glaze.color()` takes, wrapped as `glaze.color()` wraps it) and `contrast`
+ * replace the input's own. A translucent base keeps its alpha as a token or as
+ * `{ from, keepAlpha: true }`; a raw string's alpha is dropped, as in the
+ * library.
  *
  * @returns {InspectedColorToken}
  */
@@ -316,9 +318,7 @@ export function inspectColor(
     );
   }
   const given =
-    base === undefined || isToken(base)
-      ? base
-      : g.glaze.color(withOverrides(base, { keepAlpha: true }));
+    base === undefined || isToken(base) ? base : g.glaze.color(base);
   const givenBackdrop =
     backdrop === undefined || isToken(backdrop)
       ? backdrop

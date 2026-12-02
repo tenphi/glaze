@@ -5578,6 +5578,20 @@ describe('glaze.contrast', () => {
     }
   });
 
+  it('takes resolved variants, read with their pastel flag', () => {
+    const page = glaze.color('#f4f1ea').resolve().light;
+    const pastel = glaze.color('#26fcb2', { pastel: true }).resolve().light;
+    const fromVariant = glaze.contrast(pastel, page);
+    expect(fromVariant.wcag).toBeCloseTo(
+      glaze.contrast(glaze.format(pastel), glaze.format(page)).wcag,
+      3,
+    );
+    expect(fromVariant.wcag).not.toBeCloseTo(
+      glaze.contrast({ ...pastel, pastel: false }, page).wcag,
+      3,
+    );
+  });
+
   it('takes every value form', () => {
     const hex = glaze.contrast('#2563eb', '#ffffff');
     expect(
