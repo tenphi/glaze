@@ -423,7 +423,7 @@ describe('glaze:audit', () => {
     ['hex-format', "const hex = ('0' + c.toString(16)).slice(-2);"],
     [
       'hex-format',
-      'const hex = ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);',
+      "const hex = '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);",
     ],
     [
       'variant-srgb',
@@ -445,6 +445,12 @@ describe('glaze:audit', () => {
     'export const timeout = 0.114;',
     'const k = 12.92;',
     'const id = digest.toString(16);',
+    'const id = Math.random().toString(16).slice(2);',
+    'const id = Math.random().toString(16).substr(2, 8);',
+    'const short = hash.toString(16).substring(0, 7);',
+    "const accent = '#a587bf', hover = '#f114ab';",
+    'const icon = \'<path d="M114 2L299 40Z"/>\';',
+    'const gap = spacing299 + color114;',
   ])('finds nothing in %s', (line) => {
     expect(auditText(line)).toEqual([]);
   });

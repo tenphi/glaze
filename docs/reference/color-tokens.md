@@ -470,7 +470,7 @@ const restored = glaze.colorFrom(JSON.parse(JSON.stringify(data)));
 | `form` | `'value' \| 'structured'` | Which input shape created the token. |
 | `input` | `GlazeColorValue \| GlazeColorInputExport` | The raw value (`form: 'value'`) or the structured input. |
 | `overrides` | `GlazeColorOverridesExport` | The value form's overrides, when any were given. |
-| `config` | `GlazeConfigOverride` | The frozen effective config. |
+| `config` | `GlazeConfigSnapshot` | The frozen effective config, with whole tone windows. |
 
 `GlazeColorInputExport` and `GlazeColorOverridesExport` have the same fields as `GlazeColorInput` and `GlazeColorOverrides`, except that a `base` is stored as its `GlazeColorTokenExport`: a raw-value base as the snapshot of the token it is wrapped in, so its config is frozen too. A snapshot written by an earlier release with a raw-value base still restores, with that base following the live config.
 

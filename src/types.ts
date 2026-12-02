@@ -764,14 +764,6 @@ export interface GlazeConfigResolved {
 }
 
 /**
- * Per-instance config override for `glaze.color()` and `glaze()` themes.
- * Fields that are set take priority over the live global config. Fields
- * that are omitted fall through to the live global at resolve time
- * (`pastel` is instance-only and defaults to `false` when omitted).
- *
- * `false` for a tone window disables clamping (full range at reference eps).
- */
-/**
  * The config an authoring snapshot freezes (`export()`): a config override
  * whose tone windows are whole, as `export()` always writes them, never
  * partial. Assignable to `GlazeConfigOverride`.
@@ -784,6 +776,14 @@ export type GlazeConfigSnapshot = Omit<
   darkTone?: ToneWindow;
 };
 
+/**
+ * Per-instance config override for `glaze.color()` and `glaze()` themes.
+ * Fields that are set take priority over the live global config. Fields
+ * that are omitted fall through to the live global at resolve time
+ * (`pastel` is instance-only and defaults to `false` when omitted).
+ *
+ * `false` for a tone window disables clamping (full range at reference eps).
+ */
 export interface GlazeConfigOverride {
   /**
    * Light scheme tone window, or `false` to disable clamping. An object with

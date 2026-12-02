@@ -192,7 +192,7 @@ const wide = primary.extend({ config: { darkTone: [10, 100] } });
 | `darkHue` | `number` | Replace the dark hue seed. Defaults to the parent's `darkHue`. |
 | `darkSaturation` | `number` | Replace the dark saturation seed. Defaults to the parent's `darkSaturation`. |
 | `colors` | `ColorMap` | Color overrides for the child, merged additively over the inherited map (same as `theme.colors()`). |
-| `config` | `GlazeConfigOverride` | Config override for the child. Shallow-merged over the parent's override; child fields win. |
+| `config` | `GlazeConfigOverride` | Config override for the child. Shallow-merged over the parent's override; child fields win, and a partial tone window merges with the parent's window. |
 
 - Colors defined with `inherit: false` on the parent are **not** copied into the child (see [`inherit`](./color-definitions.md#inherit)).
 - The child is independent: later changes to the parent don't reach it.
@@ -281,7 +281,7 @@ const restored = glaze.themeFrom(JSON.parse(JSON.stringify(snapshot)));
 | `darkHue` | `number` | Dark hue seed. Omitted when the theme reuses `hue`. |
 | `darkSaturation` | `number` | Dark saturation seed. Omitted when the theme reuses `saturation`. |
 | `colors` | `ColorMap` | Deep clone of the color definitions. |
-| `config` | `GlazeConfigOverride` | Frozen effective config (below). May be sparse on legacy input; omitted fields then follow the live global config. |
+| `config` | `GlazeConfigSnapshot` | Frozen effective config (below), with whole tone windows. May be sparse on legacy input; omitted fields then follow the live global config. |
 
 **What the config freeze contains.** `export()` merges, later wins: the live global config, then the theme's own override, then the `override` argument (a [partial tone window](./configuration.md#partial-windows) merges with the window under it). From that merge it writes, typed as `GlazeConfigSnapshot` (whole tone windows):
 

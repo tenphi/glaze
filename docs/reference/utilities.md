@@ -91,7 +91,7 @@ Theme output carries HDR values only with `modes.hdr`; see [HDR output](./output
 
 ## `glaze.contrast(text, background)`
 
-Measures a text color on a background, two literal colors: the WCAG 2 ratio and the APCA Lc, scored the way the contrast solver scores them (each in its own luminance, gamut-clamped as the browser paints).
+Measures a text color on a background (color values or resolved variants): the WCAG 2 ratio and the APCA Lc, scored the way the contrast solver scores them (each in its own luminance, gamut-clamped as the browser paints).
 
 ```ts
 glaze.contrast(

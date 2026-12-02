@@ -3,7 +3,8 @@
  *
  * Owns the CSS-string formatter dispatch table (`okhsl` / `rgb` / `hsl` /
  * `oklch`, plus `hex` through `formatHex`: `#rrggbb`, `#rrggbbaa` when
- * translucent), the HDR glow writer (`formatHdrVariant`: extended `color(srgb …)`,
+ * translucent; an unknown format name throws a `GlazeError`), `assertVariant`
+ * (the variant check behind `glaze.composite()`), the HDR glow writer (`formatHdrVariant`: extended `color(srgb …)`,
  * or `color(srgb-linear …)` on request), and the token-map shapes Glaze emits:
  * - `buildTokenMap` — Tasty style-to-state bindings (`#name` keys, state aliases).
  * - `buildFlatTokenMap` — `{ light, dark, ... }` per-variant maps.
@@ -160,9 +161,9 @@ export function formatVariant(
   if (format === 'okhst') {
     base = formatOkhst(v.h, v.s, v.t, effectivePastel);
   } else {
-    const writer = formatters[format] as
-      | (typeof formatters)[typeof format]
-      | undefined;
+    const writer = Object.hasOwn(formatters, format)
+      ? formatters[format]
+      : undefined;
     if (!writer) {
       throw new GlazeError(
         `glaze: unknown color format ${JSON.stringify(format)}. Use 'oklch', 'rgb', 'hsl', 'hex', 'okhsl' or 'okhst'.`,

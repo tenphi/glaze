@@ -41,13 +41,20 @@ const CONTRAST = 'glaze.contrast(text, background) to measure a pair';
 const PAIRING =
   "glaze.color({ from, base, contrast: 'AA' }) to keep one color readable on another";
 
-/** A number literal, not part of a longer one (`0.2126`, `.2126`, `299`). */
+/** A number literal, not part of a longer one (`0.2126`, `.2126`, `12.92`). */
 const constant = (literal) => {
   const body = literal.startsWith('.')
     ? `0?${literal.replace('.', '\\.')}`
     : literal.replace('.', '\\.');
   return new RegExp(`(?<![\\d.])${body}(?![\\d.]*\\d)`, 'g');
 };
+
+/** An integer literal that multiplies something: `299 *` or `* 299`. */
+const factor = (integer) =>
+  new RegExp(
+    `(?<![\\w.#])${integer}(?![\\w.])\\s*\\*|\\*\\s*${integer}(?![\\w.])`,
+    'g',
+  );
 
 /**
  * Each rule: what it finds, what replaces it, and how it matches a line.
@@ -87,7 +94,12 @@ export const AUDIT_RULES = [
     finds:
       'perceived brightness (0.299 R + 0.587 G + 0.114 B, or 299 / 587 / 114)',
     use: `${PAIRING}; ${CONTRAST}`,
-    constants: ['.299', '.587', '.114', '299', '587', '114'].map(constant),
+    constants: [
+      ...['.299', '.587', '.114'].map(constant),
+      // The integer weights only as a factor (`r * 299`, `299 * r`), so a
+      // `#a587bf`, an SVG path or an identifier with 114 in it is not one.
+      ...['299', '587', '114'].map(factor),
+    ],
   },
   {
     id: 'alpha-composite',
@@ -101,8 +113,10 @@ export const AUDIT_RULES = [
     id: 'hex-format',
     finds: 'bytes written as hex (n.toString(16) padded to 2 digits)',
     use: "glaze.format(variant, 'hex') when the bytes are a color",
+    // A byte padded to two digits, or any hex built into a `#…` string; a
+    // random ID's `.toString(16).slice(2)` is neither.
     pattern:
-      /\.toString\(\s*16\s*\)\s*\)?\s*\.(?:padStart\(\s*2\b|slice\(\s*-?\s*[12]\b|substr(?:ing)?\()/g,
+      /\.toString\(\s*16\s*\)\s*\)?\s*\.(?:padStart\(\s*2\b|slice\(\s*-\s*2\b)|(?:['"`]#['"`]?\s*\+|#\$\{)[^;]*?\.toString\(\s*16\s*\)/g,
   },
   {
     id: 'variant-srgb',
