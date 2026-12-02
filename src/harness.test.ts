@@ -24,6 +24,12 @@ import {
   themesFromSnapshot,
 } from '../harness/dev.harnesspm/scripts/measure.mjs';
 import {
+  AUDIT_RULES,
+  auditPaths,
+  auditText,
+  filesUnder,
+} from '../harness/dev.harnesspm/scripts/audit-rules.mjs';
+import {
   listOf,
   parseColorArg,
   parseContrast,
@@ -376,5 +382,104 @@ describe('harness tools', () => {
       'themesFromObject',
       'themesFromSnapshot',
     ]);
+  });
+});
+
+describe('glaze:audit', () => {
+  const rulesIn = (text: string): string[] => [
+    ...new Set(auditText(text).map((f) => f.rule)),
+  ];
+
+  it.each<[string, string]>([
+    ['wcag-luminance', 'const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;'],
+    [
+      'srgb-gamma',
+      'const lin = c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;',
+    ],
+    ['wcag-ratio', 'return (hi + 0.05) / (lo + 0.05);'],
+    [
+      'rec601-luma',
+      'const yiq = (r * 299 + g * 587) / 1000 + .299 * r + .587 * g;',
+    ],
+    ['alpha-composite', 'const c = fg * alpha + bg * (1 - alpha);'],
+    ['hex-format', "const hex = n.toString(16).padStart(2, '0');"],
+    ['color-parse', 'const RE = /^rgba?\\(\\s*(\\d+)/;'],
+    ['color-parse', 'const HEX = /^#?([0-9a-f]{6})$/i;'],
+    ['color-parse', 'new RegExp("^hsla?\\\\(");'],
+  ])('finds %s', (rule, line) => {
+    expect(rulesIn(line)).toEqual([rule]);
+  });
+
+  it('gives every rule what it finds and the API to use', () => {
+    for (const rule of AUDIT_RULES) {
+      expect(rule.finds.length).toBeGreaterThan(0);
+      expect(rule.use).toMatch(/glaze\./);
+    }
+  });
+
+  it('needs two constants of a formula before it flags one', () => {
+    expect(auditText('export const timeout = 0.114;')).toEqual([]);
+    expect(auditText('const k = 12.92;')).toEqual([]);
+    expect(auditText('const a = 0.299;\nconst b = 0.587;')).toHaveLength(2);
+    // Longer numbers that contain a constant are not it.
+    expect(auditText('const x = 10.2126, y = 0.71523;')).toEqual([]);
+  });
+
+  it('reports a 1-based line and column, in reading order', () => {
+    const findings = auditText(
+      "const hex = n.toString(16).padStart(2, '0');\nconst w = 1 - opacity;",
+    );
+    expect(findings).toEqual([
+      {
+        line: 1,
+        column: 14,
+        match: '.toString(16).padStart(2',
+        rule: 'hex-format',
+      },
+      { line: 2, column: 11, match: '1 - opacity', rule: 'alpha-composite' },
+    ]);
+  });
+
+  it('skips a line marked glaze-audit-ignore, and the line after the mark', () => {
+    const text = [
+      'const a = 1 - alpha; // glaze-audit-ignore',
+      '// glaze-audit-ignore: a blend for a canvas fade',
+      'const b = 1 - alpha;',
+      'const c = 1 - alpha;',
+    ].join('\n');
+    expect(auditText(text).map((f) => f.line)).toEqual([4]);
+  });
+
+  it('walks folders for source files, skipping dependencies and builds', () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'glaze-audit-')));
+    try {
+      const write = (path: string, text: string) => {
+        mkdirSync(dirname(join(root, path)), { recursive: true });
+        writeFileSync(join(root, path), text);
+      };
+      const math = 'const y = 0.2126 * r + 0.7152 * g;';
+      write('src/a.ts', math);
+      write('src/b.vue', 'const w = 1 - alpha;');
+      write('src/c.css', math);
+      write('src/d.min.js', math);
+      write('node_modules/x/index.js', math);
+      write('dist/index.js', math);
+      write('.cache/x.js', math);
+      expect(filesUnder([root]).map((f) => f.slice(root.length + 1))).toEqual([
+        'src/a.ts',
+        'src/b.vue',
+      ]);
+      // A file named on the command line is read whatever its extension.
+      expect(filesUnder([join(root, 'src/c.css')])).toHaveLength(1);
+      expect(
+        auditPaths([root]).map((f) => [f.file.slice(root.length + 1), f.rule]),
+      ).toEqual([
+        ['src/a.ts', 'wcag-luminance'],
+        ['src/a.ts', 'wcag-luminance'],
+        ['src/b.vue', 'alpha-composite'],
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

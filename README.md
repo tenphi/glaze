@@ -184,10 +184,11 @@ a project that depends on Glaze gets it on install:
   `harness/docs/llms.txt`: examples as code, with tables of what they resolve
   to in all four schemes;
 - the `glaze-theme` skill, for creating and changing themes and palettes;
-- three tools: `glaze:inspect` resolves a theme or palette in all four schemes and
+- four tools: `glaze:inspect` resolves a theme or palette in all four schemes and
   checks every contrast floor (`--color` and `--theme` narrow a large palette),
   `glaze:color` resolves one color and its contrast on a base without a theme
-  file, and `glaze:contrast` measures two colors.
+  file, `glaze:contrast` measures two colors, and `glaze:audit` finds color math
+  written by hand and names the Glaze API that replaces it.
 
 The tools measure with `@tenphi/glaze/harness/measure`, a public module you can
 build your own tools on. See the
