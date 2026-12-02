@@ -14,11 +14,11 @@ Formats one resolved variant as a color string, alpha included.
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
 | `variant` | `ResolvedColorVariant` | — | `{ h, s, t, alpha, pastel? }` from `resolve()`, `glaze.shadow()`, or `glaze.glow()`. |
-| `format` | `GlazeColorFormat` | `'oklch'` | `'oklch'`, `'rgb'`, `'hsl'`, `'okhsl'`, or `'okhst'`. Syntax per format: [Color formats](./output.md#color-formats). |
+| `format` | `GlazeColorFormat` | `'oklch'` | `'oklch'`, `'rgb'`, `'hsl'`, `'hex'`, `'okhsl'`, or `'okhst'`. Syntax per format: [Color formats](./output.md#color-formats). |
 | `pastel` | `boolean` | `false` | Gamut mapping for a variant that carries no `pastel` flag. A variant's own `pastel` always wins. |
 
-- All five formats are accepted. The native-format guard applies to the output methods, not to `glaze.format()`.
-- An `alpha` below 1 is appended as `/ A` (up to 4 decimals).
+- All six formats are accepted. The native-format guard applies to the output methods, not to `glaze.format()`.
+- An `alpha` below 1 is appended as `/ A` (up to 4 decimals), or in hex as a fourth byte (`#rrggbbaa`).
 
 ```ts
 import { glaze } from '@tenphi/glaze';
@@ -27,6 +27,7 @@ const shade = glaze.shadow({ bg: '#ffffff', intensity: 6 });
 
 glaze.format(shade); // 'oklch(0 0 0 / 0.0814)'
 glaze.format(shade, 'rgb'); // 'rgb(0 0 0 / 0.0814)'
+glaze.format(shade, 'hex'); // '#00000015'
 glaze.format(shade, 'okhst'); // 'okhst(0 0% 0% / 0.0814)'
 
 const accent = glaze.color(
@@ -615,7 +616,7 @@ assertNativeFormat('okhst', 'css');
 // throws:
 // glaze: okhst output is only supported by tasty() (not a native CSS
 //   color space).
-// Use tasty({ format: 'okhst' }) or pick a native format (oklch|hsl|rgb)
+// Use tasty({ format: 'okhst' }) or pick a native format (oklch|hsl|rgb|hex)
 //   for css().
 
 const theme = glaze(280, 80);

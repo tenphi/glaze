@@ -41,7 +41,7 @@ export const WCAG_PRESETS = {
   'AAA-large': 4.5,
 };
 
-/** Output formats besides hex, as `glaze.format()` names them. */
+/** Every format the tools print, as `glaze.format()` names them. */
 export const FORMATS = ['hex', 'okhsl', 'okhst', 'rgb', 'hsl', 'oklch'];
 
 const isLighting = (def) => def?.type === 'shadow' || def?.type === 'glow';
@@ -67,19 +67,9 @@ function score(g, metric, yColor, yBase, polarity) {
   );
 }
 
-/** A variant as hex (with an alpha byte when translucent) or in a Glaze format. */
+/** A variant in a `glaze.format()` format: hex by default (with an alpha byte when translucent). */
 export function formatVariant(g, variant, format = 'hex', pastel = false) {
-  if (format !== 'hex')
-    return g.glaze.format(variant, format, variant.pastel ?? pastel);
-  const { h, s, l } = g.variantToOkhsl(variant);
-  const hex = g.srgbToHex(g.okhslToSrgb(h, s, l, variant.pastel ?? pastel));
-  if (variant.alpha >= 1) return hex;
-  return (
-    hex +
-    Math.round(variant.alpha * 255)
-      .toString(16)
-      .padStart(2, '0')
-  );
+  return g.glaze.format(variant, format, variant.pastel ?? pastel);
 }
 
 /**

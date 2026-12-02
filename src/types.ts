@@ -91,8 +91,21 @@ export type ExtremeValue = 'max' | 'min';
  */
 export type ToneValue = number | RelativeValue | ExtremeValue;
 
-/** Color format for output. */
-export type GlazeColorFormat = 'okhsl' | 'okhst' | 'rgb' | 'hsl' | 'oklch';
+/**
+ * Color format for output.
+ * - `'oklch'` (the default), `'rgb'`, `'hsl'` — CSS color functions.
+ * - `'hex'` — `#rrggbb`, or `#rrggbbaa` when translucent: 8 bits per channel,
+ *   for consumers that parse only hex (d3-color, mapbox-gl, canvas, payment
+ *   widgets).
+ * - `'okhsl'`, `'okhst'` — Glaze's own spaces, for `tasty()` only.
+ */
+export type GlazeColorFormat =
+  | 'okhsl'
+  | 'okhst'
+  | 'rgb'
+  | 'hsl'
+  | 'oklch'
+  | 'hex';
 
 /**
  * Output format for an HDR glow value (`glaze.formatHdr()`), its brightest

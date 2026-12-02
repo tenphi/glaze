@@ -22,7 +22,7 @@ export function assertNativeFormat(
   if (format !== undefined && NON_NATIVE_FORMATS.has(format)) {
     throw new GlazeError(
       `glaze: ${format} output is only supported by tasty() (not a native CSS color space). ` +
-        `Use tasty({ format: '${format}' }) or pick a native format (oklch|hsl|rgb) for ${method}().`,
+        `Use tasty({ format: '${format}' }) or pick a native format (oklch|hsl|rgb|hex) for ${method}().`,
     );
   }
 }

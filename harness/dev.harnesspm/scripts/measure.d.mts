@@ -35,8 +35,8 @@ export type GlazeModule = typeof Glaze;
 /** A scheme key of a resolved color. */
 export type SchemeKey = 'light' | 'dark' | 'lightContrast' | 'darkContrast';
 
-/** How the tools print a color: hex, or a `glaze.format()` format. */
-export type MeasureFormat = 'hex' | GlazeColorFormat;
+/** How the tools print a color: a `glaze.format()` format, `'hex'` included. */
+export type MeasureFormat = GlazeColorFormat;
 
 /** Anything `glaze.color()` takes. */
 export type ColorInput = GlazeColorValue | GlazeFromInput | GlazeColorInput;
@@ -137,7 +137,7 @@ export declare const WCAG_PRESETS: Readonly<
 /** Every format the tools print. */
 export declare const FORMATS: readonly MeasureFormat[];
 
-/** A variant as hex (with an alpha byte when translucent) or in a Glaze format. */
+/** A variant in a `glaze.format()` format: hex by default (with an alpha byte when translucent). */
 export declare function formatVariant(
   g: GlazeModule,
   variant: ResolvedColorVariant,

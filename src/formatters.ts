@@ -130,7 +130,7 @@ export function emptySchemeLines(): Record<Scheme, string[]> {
 }
 
 const formatters: Record<
-  Exclude<GlazeColorFormat, 'okhst'>,
+  Exclude<GlazeColorFormat, 'okhst' | 'hex'>,
   (h: number, s: number, l: number, pastel: boolean) => string
 > = {
   okhsl: formatOkhsl,
@@ -153,6 +153,8 @@ export function formatVariant(
   // wins over the format-time fallback, so output matches resolution.
   const effectivePastel = v.pastel ?? pastel;
 
+  if (format === 'hex') return formatHex(v, effectivePastel);
+
   let base: string;
   if (format === 'okhst') {
     base = formatOkhst(v.h, v.s, v.t, effectivePastel);
@@ -164,6 +166,18 @@ export function formatVariant(
   if (v.alpha >= 1) return base;
   const closing = base.lastIndexOf(')');
   return `${base.slice(0, closing)} / ${fmt(v.alpha, 4)})`;
+}
+
+/**
+ * A variant as `#rrggbb`, or `#rrggbbaa` when translucent: 8 bits per channel,
+ * rounded, the channels clamped to sRGB as `srgbToHex` clamps them.
+ */
+function formatHex(v: ResolvedColorVariant, pastel: boolean): string {
+  const { h, s, l } = variantToOkhsl(v);
+  const hex = srgbToHex(okhslToSrgb(h, s, l, pastel));
+  if (v.alpha >= 1) return hex;
+  const alpha = Math.round(Math.max(0, v.alpha) * 255);
+  return hex + alpha.toString(16).padStart(2, '0');
 }
 
 /**

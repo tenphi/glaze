@@ -93,10 +93,11 @@ The `format` option picks the color string syntax for `tokens()`, `tasty()`, `js
 | `'oklch'` (default) | `oklch(L C H)` | `oklch(L C H / A)` | Native CSS. `L` and `C` to 4 decimals, `H` to 2. An achromatic color is `oklch(L 0 0)`. Required for [`splitHue`](#hue-channel-splitting-splithue). |
 | `'rgb'` | `rgb(R G B)` | `rgb(R G B / A)` | Channels 0–255 with up to 2 decimals — not rounded to integers, so 8-bit quantization can't shift a solved contrast. |
 | `'hsl'` | `hsl(H S% L%)` | `hsl(H S% L% / A)` | Up to 2 decimals. |
+| `'hex'` | `#rrggbb` | `#rrggbbaa` | Lowercase, 8 bits per channel and for alpha, rounded. For consumers that parse only hex: d3-color (and so Vega), mapbox-gl, canvas, payment widgets. The rounding can move a solved color by half a step per channel: where an exact floor matters, prefer `'rgb'` or `'oklch'`. No [`splitHue`](#hue-channel-splitting-splithue). |
 | `'okhsl'` | `okhsl(H S% L%)` | `okhsl(H S% L% / A)` | Glaze's native space; not a CSS function. **[Tasty](https://tasty.style) only** (see the guard below). |
 | `'okhst'` | `okhst(H S% T%)` | `okhst(H S% T% / A)` | OKHSL with the [tone](../okhst.mdx) axis. **Tasty only.** |
 
-All values use the modern space-separated syntax and strip trailing zeros (`95`, not `95.0`). Alpha is printed to at most 4 decimals. A glow's HDR value ignores `format`: it is always extended `color(srgb R G B)` (see [HDR strings](#hdr-strings)).
+All function values use the modern space-separated syntax and strip trailing zeros (`95`, not `95.0`). Alpha is printed to at most 4 decimals (in hex, as a byte). A glow's HDR value ignores `format`: it is always extended `color(srgb R G B)` (see [HDR strings](#hdr-strings)).
 
 ```ts
 theme.tokens().light.surface;
@@ -105,6 +106,8 @@ theme.tokens({ format: 'rgb' }).light.surface;
 // → 'rgb(243.08 244.36 253.89)'
 theme.tokens({ format: 'hsl' }).light.surface;
 // → 'hsl(232.87 82.96% 97.45%)'
+theme.tokens({ format: 'hex' }).light.surface;
+// → '#f3f4fe'
 theme.tasty({ format: 'okhsl' })['#surface'][''];
 // → 'okhsl(280 80% 96.51%)'
 theme.tasty({ format: 'okhst' })['#surface'][''];
@@ -116,7 +119,7 @@ theme.tasty({ format: 'okhst' })['#surface'][''];
 ```text
 glaze: okhst output is only supported by tasty() (not a native CSS
   color space).
-Use tasty({ format: 'okhst' }) or pick a native format (oklch|hsl|rgb)
+Use tasty({ format: 'okhst' }) or pick a native format (oklch|hsl|rgb|hex)
   for css().
 ```
 

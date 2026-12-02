@@ -68,7 +68,9 @@ A few options cut across the shapes:
   always returns all four strings. See [Light, dark, and high contrast](./schemes.mdx) for what each
   scheme is.
 - **Color format.** The CSS-string exports take `format`: `'oklch'` (the
-  default), `'rgb'`, or `'hsl'`. `'okhsl'` and `'okhst'` are not CSS color
+  default), `'rgb'`, `'hsl'`, or `'hex'` (`#rrggbb`, `#rrggbbaa` when
+  translucent) for a consumer that parses only hex, such as a chart or map
+  library. `'okhsl'` and `'okhst'` are not CSS color
   spaces, so only the Tasty-shaped exports accept them (`tasty()`, and a
   standalone color's `token()` / `tasty()`); `tokens()`, `json()`, `css()`, and
   `tailwind()` throw.

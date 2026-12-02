@@ -434,3 +434,106 @@ describe('output options', () => {
     });
   });
 });
+
+describe("the 'hex' format", () => {
+  afterEach(() => {
+    glaze.resetConfig();
+  });
+
+  it('round-trips a hex value through a token', () => {
+    expect(glaze.format(glaze.color('#7A4DBF').resolve().light, 'hex')).toBe(
+      '#7a4dbf',
+    );
+    for (const hex of ['#000000', '#ffffff', '#26fcb2', '#0a1b2c', '#808080']) {
+      expect(glaze.format(glaze.color(hex).resolve().light, 'hex')).toBe(hex);
+    }
+  });
+
+  it('is the 8-bit form of the rgb() value', () => {
+    const variant = glaze.color('#7a4dbf').resolve().dark;
+    const rgb = glaze.format(variant, 'rgb');
+    const channels = rgb
+      .slice(4, -1)
+      .split(' ')
+      .map((c) => Math.round(Number(c)).toString(16).padStart(2, '0'));
+    expect(glaze.format(variant, 'hex')).toBe(`#${channels.join('')}`);
+    expect(glaze.format(variant, 'hex')).toMatch(/^#[0-9a-f]{6}$/);
+  });
+
+  it('adds an alpha byte to a translucent color', () => {
+    const variant = glaze
+      .color({ from: '#7a4dbf', opacity: 0.5 })
+      .resolve().light;
+    expect(glaze.format(variant, 'hex')).toBe('#7a4dbf80');
+    const clear = glaze.color({ from: '#7a4dbf', opacity: 0 }).resolve().light;
+    expect(glaze.format(clear, 'hex')).toBe('#7a4dbf00');
+  });
+
+  it("follows the variant's pastel flag", () => {
+    const vivid = glaze.color('#26fcb2').resolve().light;
+    const pastel = glaze.color('#26fcb2', { pastel: true }).resolve().light;
+    expect(pastel.pastel).toBe(true);
+    expect(glaze.format(pastel, 'hex')).not.toBe(glaze.format(vivid, 'hex'));
+    expect(glaze.format({ ...pastel, pastel: undefined }, 'hex', true)).toBe(
+      glaze.format(pastel, 'hex'),
+    );
+  });
+
+  it('is accepted by every exporter that takes a format', () => {
+    const theme = glaze(280, 60);
+    theme.colors({
+      surface: { tone: 97 },
+      text: { base: 'surface', contrast: 'AAA' },
+      veil: { tone: 20, opacity: 0.4 },
+    });
+    const hex = /^#[0-9a-f]{6}([0-9a-f]{2})?$/;
+
+    const tasty = theme.tasty({ format: 'hex' });
+    for (const value of Object.values(tasty)) {
+      for (const state of Object.values(value)) expect(state).toMatch(hex);
+    }
+    expect(tasty['#veil']['']).toMatch(/^#[0-9a-f]{8}$/);
+
+    const json = theme.json({ format: 'hex' });
+    expect(json.text.light).toMatch(hex);
+    expect(json.text.dark).toMatch(hex);
+
+    const tokens = theme.tokens({ format: 'hex' });
+    expect(tokens.light['text']).toMatch(hex);
+
+    const css = theme.css({ format: 'hex' });
+    expect(css.light).toMatch(/--text-color: #[0-9a-f]{6};/);
+    expect(css.dark).toMatch(/--veil-color: #[0-9a-f]{8};/);
+
+    expect(theme.tailwind({ format: 'hex' })).toMatch(
+      /--color-text: #[0-9a-f]{6};/,
+    );
+
+    const palette = glaze.palette({ brand: theme });
+    expect(palette.css({ format: 'hex' }).light).toMatch(
+      /--brand-text-color: #[0-9a-f]{6};/,
+    );
+
+    const token = glaze.color('#7a4dbf');
+    expect(token.json({ format: 'hex' }).light).toBe('#7a4dbf');
+    expect(token.css({ name: 'brand', format: 'hex' }).light).toBe(
+      '--brand-color: #7a4dbf;',
+    );
+  });
+
+  it('cannot split the hue', () => {
+    const theme = pastelTheme();
+    expect(() => theme.css({ format: 'hex', splitHue: true })).toThrow(/oklch/);
+  });
+
+  it('keeps the HDR tier in extended sRGB', () => {
+    const theme = glaze(0, 0, { glowTuning: { headroom: 1 } });
+    theme.colors({
+      page: { tone: 100 },
+      halo: { type: 'glow', bg: 'page', intensity: 12 },
+    });
+    const css = theme.css({ format: 'hex', hdr: true });
+    expect(css.light).toMatch(/--halo-color: #[0-9a-f]{8};/);
+    expect(css.hdr?.light).toMatch(/--halo-color: color\(srgb /);
+  });
+});
