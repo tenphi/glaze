@@ -53,7 +53,11 @@ import {
   type HueVarLabels,
   type SplitHueOwners,
 } from './channels';
-import { copyColorValue, extractOkhslFromValue } from './color-value';
+import {
+  copyColorValue,
+  extractOkhslFromValue,
+  readColorValue,
+} from './color-value';
 import { assertAllPastel, assertNativeFormat } from './format-guard';
 import { toTone } from './okhst';
 import { pairNormal, showValue } from './hc-pair';
@@ -756,9 +760,9 @@ export function createColorTokenFromValue(
 ): GlazeColorToken {
   const value = copyColorValue(input);
   const options = inputOptions && copyTokenOptions(inputOptions);
-  const main = extractOkhslFromValue(value);
+  const { main, defOptions } = readValueInput(value, options);
   const baseToken = resolveBaseToken(options?.base);
-  const { seed, defs, primary } = buildStandaloneValueDefs(main, options);
+  const { seed, defs, primary } = buildStandaloneValueDefs(main, defOptions);
 
   const localOverride = sparseValueFormLocal(configOverride);
 
@@ -779,6 +783,27 @@ export function createColorTokenFromValue(
       config: freezeConfigForExport(localOverride, exportArg),
     }),
   );
+}
+
+/**
+ * Read a value-form token's color. With `keepAlpha`, a string's alpha becomes
+ * the def's `opacity` unless the options set one, and nothing warns; the
+ * options themselves stay as given, so `export()` keeps `keepAlpha` and a
+ * restored token reads the alpha again.
+ */
+function readValueInput(
+  value: GlazeColorValue,
+  options: GlazeColorOverrides | undefined,
+): { main: OkhslColor; defOptions: GlazeColorOverrides | undefined } {
+  if (!options?.keepAlpha) {
+    return { main: extractOkhslFromValue(value), defOptions: options };
+  }
+  const { color, alpha } = readColorValue(value);
+  const defOptions =
+    alpha !== undefined && options.opacity === undefined
+      ? { ...options, opacity: alpha }
+      : options;
+  return { main: color, defOptions };
 }
 
 // ============================================================================
@@ -817,6 +842,7 @@ function buildOverridesExport(
     out.contrast = copyContrast(options.contrast);
   }
   if (options.opacity !== undefined) out.opacity = options.opacity;
+  if (options.keepAlpha !== undefined) out.keepAlpha = options.keepAlpha;
   if (options.name !== undefined) out.name = options.name;
   if (options.pastel !== undefined) out.pastel = options.pastel;
   if (options.role !== undefined) out.role = options.role;
@@ -892,6 +918,7 @@ const TOKEN_OPTION_KEYS = [
   'mode',
   'autoFlip',
   'opacity',
+  'keepAlpha',
   'contrast',
   'base',
   'name',
@@ -953,6 +980,7 @@ function rehydrateOverrides(
   if (data.autoFlip !== undefined) out.autoFlip = data.autoFlip;
   if (data.contrast !== undefined) out.contrast = data.contrast;
   if (data.opacity !== undefined) out.opacity = data.opacity;
+  if (data.keepAlpha !== undefined) out.keepAlpha = data.keepAlpha;
   if (data.name !== undefined) out.name = data.name;
   if (data.pastel !== undefined) out.pastel = data.pastel;
   if (data.role !== undefined) out.role = data.role;

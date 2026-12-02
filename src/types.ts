@@ -1081,6 +1081,21 @@ export interface GlazeColorOverrides {
   opacity?: number;
 
   /**
+   * Keep the alpha of a color string (`'#7a4dbf80'`, `'rgb(… / 0.5)'`) as the
+   * token's `opacity`, with no "alpha dropped" warning, so the `resolve()`
+   * variants and every output carry it. An explicit `opacity` wins. A value
+   * without alpha (any value object) stays opaque. Default: `false` (the
+   * alpha is dropped with a warning).
+   *
+   * @example
+   * ```ts
+   * const picked = glaze.color({ from: userColor, keepAlpha: true });
+   * glaze.format(picked.resolve().dark, 'hex'); // '#…80' for a 50% input
+   * ```
+   */
+  keepAlpha?: boolean;
+
+  /**
    * Optional human-readable name for the token. Used in error and
    * warning messages (otherwise an internal name like `"value"` is
    * used) and as `resolve().name`. A debug label only: it does not
@@ -1275,6 +1290,7 @@ export interface GlazeColorOverridesExport {
   contrast?: HCPair<ContrastSpec>;
   base?: GlazeColorTokenExport | GlazeColorValue;
   opacity?: number;
+  keepAlpha?: boolean;
   name?: string;
   pastel?: boolean;
   role?: RoleInput;

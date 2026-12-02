@@ -82,11 +82,12 @@ The literal color forms. They are accepted by `glaze.color()`, by [`from`](./col
 | `OklchColor` | `{ l: 0.85, c: 0.18, h: 152 }` | Same meaning as `oklch()`: L and C 0–1, H in degrees. |
 
 - Function names are case-insensitive. Components can be separated by spaces or commas.
-- An alpha component (`#rrggbbaa`, `#rgba`, `/ 0.8`, or any fourth component, comma- or space-separated) is a number (0–1), a percentage, or `none` (0), clamped to 0–1; anything else throws. It is dropped with a `console.warn`. Use [`opacity`](#glazecoloroverrides) instead:
+- An alpha component (`#rrggbbaa`, `#rgba`, `/ 0.8`, or any fourth component, comma- or space-separated) is a number (0–1), a percentage, or `none` (0), clamped to 0–1; anything else throws. It is dropped with a `console.warn`, unless a `glaze.color()` token sets [`keepAlpha`](#keeping-a-colors-alpha). Use [`opacity`](#glazecoloroverrides) otherwise:
 
   ```text
   glaze: alpha component dropped from "rgb(1 2 3 4)"; use the color's
-    `opacity` (or a transparent mix) for translucency.
+    `opacity`, `keepAlpha: true` on a glaze.color() token, or a
+    transparent mix for translucency.
   ```
 - Value objects are recognized by their keys: `r`, `g`, `b` → RGB; `l`, `c`, `h` → OKLCh; `h`, `s`, `t` → OKHST; otherwise OKHSL.
 - A hue is a bare number (degrees) or takes `deg`, `turn`, `rad`, or `grad`: `hsl(0.5turn 50% 50%)` has hue 180°.
@@ -143,6 +144,7 @@ The fields a value form can carry next to its color. `GlazeFromInput` is `GlazeC
 | `contrast` | `HCPair<ContrastSpec>` | — | Contrast floor. Without `base`, measured against the input value itself; with `base`, against the base in each scheme. See [Contrast and high contrast](./contrast.md#contrastspec). |
 | `base` | `GlazeColorToken \| GlazeColorValue` | — | The color this token's contrast and tone delta are measured against. See [Pairing colors](#pairing-colors). |
 | `opacity` | `number` | `1` | Fixed alpha, 0–1. Out of range throws. With `contrast`, emits a `console.warn`. |
+| `keepAlpha` | `boolean` | `false` | Keep a color string's alpha as `opacity`, with no "alpha dropped" warning. An explicit `opacity` wins; a value without alpha stays opaque. See [Keeping a color's alpha](#keeping-a-colors-alpha). |
 | `pastel` | `boolean` | The config override's `pastel` (`false`) | See [Per-color `pastel`](./color-definitions.md#per-color-pastel). |
 | `role` | `RoleInput` | `'text'` | Fixes APCA polarity. See [Roles on tokens](#roles-on-tokens). |
 | `name` | `string` | — | Debug label. See [`name`](#name). |
@@ -155,6 +157,23 @@ glaze.color({ from: '#1a1a2e', saturation: 50 });
 // saturation 0.375 → 0.187
 glaze.color({ from: '#1a1a2e', saturationFactor: 0.5 });
 ```
+
+### Keeping a color's alpha
+
+A color string's alpha is dropped by default, with a warning. To adapt a translucent color, such as one a user picked, and keep it translucent, set `keepAlpha`:
+
+```ts
+const picked = glaze.color({ from: '#7a4dbf80', keepAlpha: true });
+
+picked.resolve().dark.alpha; // ≈ 0.502 (0x80 / 255)
+glaze.format(picked.resolve().light, 'hex'); // '#7a4dbf80'
+glaze.format(picked.resolve().dark, 'hex'); // the dark-adapted color, alpha 0x80
+```
+
+- The alpha becomes the token's `opacity`, so every variant and every output carries it.
+- An explicit `opacity` wins over the string's alpha.
+- `export()` keeps `keepAlpha`, so `glaze.colorFrom()` reads the alpha again.
+- A raw `base` value is wrapped with plain `glaze.color(value)` and loses its alpha. To keep a translucent base's alpha, pass it as a token: `glaze.color({ from: fill, keepAlpha: true })`.
 
 ## `GlazeColorInput`
 

@@ -116,7 +116,7 @@ function warnDroppedAlpha(input: string): void {
   if (warnedAlpha.size >= 256) warnedAlpha.clear();
   warnedAlpha.add(input);
   console.warn(
-    `glaze: alpha component dropped from "${input}"; use the color's \`opacity\` (or a transparent mix) for translucency.`,
+    `glaze: alpha component dropped from "${input}"; use the color's \`opacity\`, \`keepAlpha: true\` on a glaze.color() token, or a transparent mix for translucency.`,
   );
 }
 

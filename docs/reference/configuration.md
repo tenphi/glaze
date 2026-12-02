@@ -534,10 +534,11 @@ Emitted during validation. For a translucent color with a floor, use a [transpar
 
 ```text
 glaze: alpha component dropped from "#ffffff80"; use the color's
-  `opacity` (or a transparent mix) for translucency.
+  `opacity`, `keepAlpha: true` on a glaze.color() token, or a
+  transparent mix for translucency.
 ```
 
-Any color string Glaze parses — a `from` value, a `glaze.color()` value, or a `glaze.shadow()` / `glaze.glow()` input — keeps only its color. Use `opacity` on a regular color, or a transparent mix, for translucency.
+Any color string Glaze parses — a `from` value, a `glaze.color()` value, or a `glaze.shadow()` / `glaze.glow()` input — keeps only its color. Use `opacity` on a regular color, or a transparent mix, for translucency. A `glaze.color()` token keeps the string's alpha as its opacity with [`keepAlpha: true`](./color-tokens.md#keeping-a-colors-alpha), and doesn't warn.
 
 ### Percentage scale
 

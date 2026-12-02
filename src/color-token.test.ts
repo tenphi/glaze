@@ -518,7 +518,7 @@ describe('glaze.color value strings', () => {
       theme.resolve();
       expect(warn).toHaveBeenCalledTimes(1);
       expect(warn.mock.calls[0][0]).toBe(
-        'glaze: alpha component dropped from "rgb(10 20 30 / 0.5)"; use the color\'s `opacity` (or a transparent mix) for translucency.',
+        'glaze: alpha component dropped from "rgb(10 20 30 / 0.5)"; use the color\'s `opacity`, `keepAlpha: true` on a glaze.color() token, or a transparent mix for translucency.',
       );
     } finally {
       warn.mockRestore();
@@ -763,5 +763,106 @@ describe('glaze.color copies by property access', () => {
       depth++;
     }
     expect(depth).toBe(1001);
+  });
+});
+
+describe('glaze.color keepAlpha', () => {
+  /** Run `call` with `console.warn` stubbed; return the warnings. */
+  function warningsOf(call: () => void): string[] {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      call();
+      return warn.mock.calls.map((args) => String(args[0]));
+    } finally {
+      warn.mockRestore();
+    }
+  }
+
+  it.each<[string, string, number]>([
+    ['#7a4dbf80', '#7a4dbf', 0x80 / 255],
+    ['#abc8', '#abc', 0x88 / 255],
+    ['rgb(122 77 191 / 0.5)', 'rgb(122 77 191)', 0.5],
+    ['rgba(122, 77, 191, 25%)', 'rgb(122 77 191)', 0.25],
+    ['rgb(122 77 191 0.3)', 'rgb(122 77 191)', 0.3],
+    ['hsla(264, 46%, 53%, 0.4)', 'hsl(264 46% 53%)', 0.4],
+    ['okhsl(300 0.6 0.5 / 0.6)', 'okhsl(300 0.6 0.5)', 0.6],
+    ['oklch(0.5 0.15 300 / 1.5)', 'oklch(0.5 0.15 300)', 1],
+    ['oklch(0.5 0.15 300 / none)', 'oklch(0.5 0.15 300)', 0],
+  ])(
+    'keeps the alpha of %s as opacity in every variant',
+    (value, opaque, alpha) => {
+      let token: GlazeColorToken | undefined;
+      expect(
+        warningsOf(() => {
+          token = glaze.color({ from: value, keepAlpha: true });
+          token.resolve();
+        }),
+      ).toEqual([]);
+      const resolved = token!.resolve();
+      const plain = glaze.color(opaque).resolve();
+      for (const scheme of SCHEMES) {
+        expect(resolved[scheme].alpha).toBeCloseTo(alpha, 12);
+        expect({ ...resolved[scheme], alpha: 1 }).toEqual(plain[scheme]);
+      }
+    },
+  );
+
+  it('writes the alpha into every output', () => {
+    const token = glaze.color({ from: '#7a4dbf80', keepAlpha: true });
+    expect(glaze.format(token.resolve().light, 'hex')).toBe('#7a4dbf80');
+    expect(token.json({ format: 'hex' }).dark).toMatch(/^#[0-9a-f]{6}80$/);
+    expect(token.css({ name: 'pick' }).light).toMatch(/ \/ 0\.502\);$/);
+  });
+
+  it('lets an explicit opacity win', () => {
+    const token = glaze.color({
+      from: '#7a4dbf80',
+      keepAlpha: true,
+      opacity: 0.25,
+    });
+    expect(token.resolve().light.alpha).toBe(0.25);
+  });
+
+  it('leaves a color without alpha opaque', () => {
+    for (const value of ['#7a4dbf', { h: 300, s: 0.5, l: 0.5 }] as const) {
+      const token = glaze.color({ from: value, keepAlpha: true });
+      expect(token.resolve().dark.alpha).toBe(1);
+    }
+  });
+
+  it('drops the alpha with a warning when off', () => {
+    const warnings = warningsOf(() => {
+      const token = glaze.color({ from: '#7a4dbf81', keepAlpha: false });
+      expect(token.resolve().light.alpha).toBe(1);
+    });
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('keepAlpha: true');
+  });
+
+  it('round-trips through export and colorFrom without a warning', () => {
+    const token = glaze.color({ from: '#7a4dbf80', keepAlpha: true });
+    const data = token.export();
+    expect(data.form).toBe('value');
+    if (data.form !== 'value') return;
+    expect(data.input).toBe('#7a4dbf80');
+    expect(data.overrides?.keepAlpha).toBe(true);
+    expect(data.overrides?.opacity).toBeUndefined();
+
+    let restored: GlazeColorToken | undefined;
+    expect(
+      warningsOf(() => {
+        restored = glaze.colorFrom(JSON.parse(JSON.stringify(data)));
+      }),
+    ).toEqual([]);
+    expect(restored!.resolve()).toEqual(token.resolve());
+  });
+
+  it('warns that the kept alpha makes a contrast floor unpredictable', () => {
+    const warnings = warningsOf(() =>
+      glaze
+        .color({ from: '#7a4dbf80', keepAlpha: true, contrast: 'AA' })
+        .resolve(),
+    );
+    expect(warnings.join('\n')).toMatch(/both "contrast" and "opacity"/);
   });
 });
