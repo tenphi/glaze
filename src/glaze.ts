@@ -14,7 +14,15 @@
  */
 
 import { GlazeError } from './errors';
-import { parseHex, srgbToOkhsl } from './okhsl-color-math';
+import {
+  apcaLuminanceFromLinearRgb,
+  contrastRatioFromLuminance,
+  gamutClampedLuminance,
+  okhslToLinearSrgb,
+  parseHex,
+  srgbToOkhsl,
+} from './okhsl-color-math';
+import { apcaContrast } from './contrast-solver';
 import {
   configure as configureImpl,
   getConfig,
@@ -56,6 +64,7 @@ import type {
   GlazeColorTokenExport,
   GlazeColorValue,
   GlazeConfig,
+  GlazeContrastResult,
   GlazeConfigOverride,
   GlazeConfigResolved,
   GlazeFromInput,
@@ -351,6 +360,44 @@ glaze.formatHdr = function formatHdr(
  */
 glaze.isColor = function isColor(value: unknown): value is GlazeColorValue {
   return isColorValue(value);
+};
+
+/**
+ * Measure a text color on a background, both literal colors (any
+ * `GlazeColorValue`): the WCAG 2 ratio and the signed APCA Lc, scored the way
+ * the contrast solver scores them. An alpha component is dropped with a
+ * warning: the pair is measured as opaque.
+ *
+ * To keep a color readable on another, pair them instead (`base` +
+ * `contrast`) and let Glaze solve it; this is for measuring a pair you
+ * already have.
+ *
+ * @example
+ * ```ts
+ * glaze.contrast('#777777', '#ffffff'); // { wcag: 4.478…, apca: 71.11… }
+ * glaze.contrast('#ffffff', '#000000').apca; // negative: light on dark
+ * ```
+ */
+glaze.contrast = function contrast(
+  text: GlazeColorValue,
+  background: GlazeColorValue,
+): GlazeContrastResult {
+  const linear = (value: GlazeColorValue): [number, number, number] => {
+    const { h, s, l } = extractOkhslFromValue(value);
+    return okhslToLinearSrgb(h, s, l);
+  };
+  const t = linear(text);
+  const b = linear(background);
+  return {
+    wcag: contrastRatioFromLuminance(
+      gamutClampedLuminance(t),
+      gamutClampedLuminance(b),
+    ),
+    apca: apcaContrast(
+      apcaLuminanceFromLinearRgb(t),
+      apcaLuminanceFromLinearRgb(b),
+    ),
+  };
 };
 
 /**

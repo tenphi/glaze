@@ -89,6 +89,29 @@ glaze.formatHdr(shade); // undefined
 
 Theme output carries HDR values only with `modes.hdr`; see [HDR output](./output.md#hdr-output).
 
+## `glaze.contrast(text, background)`
+
+Measures a text color on a background, two literal colors: the WCAG 2 ratio and the APCA Lc, scored the way the contrast solver scores them (each in its own luminance, gamut-clamped as the browser paints).
+
+```ts
+glaze.contrast(text: GlazeColorValue, background: GlazeColorValue): GlazeContrastResult
+
+interface GlazeContrastResult {
+  wcag: number; // 1–21, the same either way round
+  apca: number; // signed Lc: positive for dark text on a lighter background
+}
+```
+
+```ts
+glaze.contrast('#777777', '#ffffff'); // { wcag: 4.478…, apca: 71.11… }
+glaze.contrast('#ffffff', '#000000').apca; // -107.88…: light text on dark
+Math.abs(glaze.contrast(fg, bg).apca) >= APCA_PRESETS.body; // check a preset
+```
+
+- Both arguments take any [`GlazeColorValue`](./color-tokens.md#glazecolorvalue). An alpha component is dropped with a warning: the pair is measured as opaque.
+- To keep a color readable on another, pair them instead (`base` + `contrast`) and let Glaze solve the tone: see [Pairing colors](./color-tokens.md#pairing-colors). `glaze.contrast()` is for measuring a pair you already have.
+- `measurePair` in the [measuring module](#measuring-module) is this plus the presets the pair passes.
+
 ## `hdrToSrgb(hdr)` / `hdrToLinearSrgb(hdr)`
 
 The channels of an HDR value as numbers, for APIs that take channels instead of a CSS string.
@@ -234,7 +257,7 @@ apcaLuminanceFromLinearRgb([1.2, 0.5, -0.1]); // 0.5545…
 contrastRatioFromLuminance(1, 0); // 21
 ```
 
-APCA contrast is [`apcaContrast`](#apcacontrastytext-ybg) below.
+APCA contrast is [`apcaContrast`](#apcacontrastytext-ybg) below. To measure two colors in one call, use [`glaze.contrast()`](#glazecontrasttext-background).
 
 ### Format writers
 
@@ -675,9 +698,9 @@ inspectColor(g, '#2563eb', { base: '#ffffff', contrast: 'AA' }).schemes.dark;
 | `filterThemes(themes, { themes?, colors? })` | `InspectedTheme[]` | Keeps the named themes and, in each, the colors whose name contains any of the parts, plus the base each is measured against. Throws on an unknown theme or when no color matches. |
 | `missesOf(themes)` | `Miss[]` | Every missed floor: theme, color, scheme label, metric, value, target. |
 | `inspectColor(g, input, options?)` | `InspectedColorToken` | One color as `glaze.color()` resolves it: each scheme's value, hue, saturation and tone (0–100), and with a `base` its WCAG and APCA contrast there. Options: `base`, `contrast` (both replace the input's own), `format`. |
-| `measurePair(g, text, background)` | `MeasuredPair` | WCAG ratio and signed APCA Lc of two literal colors, and the presets the pair passes. |
+| `measurePair(g, text, background)` | `MeasuredPair` | [`glaze.contrast()`](#glazecontrasttext-background) of two literal colors, and the presets the pair passes. |
 | `parseColor(g, value)` | `ResolvedColorVariant` | The exact light variant of a color value. |
-| `formatVariant(g, variant, format?, pastel?)` | `string` | Hex (with an alpha byte when translucent) or a `glaze.format()` format. |
+| `formatVariant(g, variant, format?, pastel?)` | `string` | `glaze.format()`, hex by default (with an alpha byte when translucent). |
 | `roleOf(g, name, defs, inferRole)` | `Role` | The role a theme gives a color: explicit, else by name, else the opposite of its base's, else `'text'`. |
 | `themesFromSnapshot(g, data, name?)`, `themesFromObject(value, name?)` | `[name, GlazeTheme][]` | The themes of a theme or palette snapshot, or of a theme or palette object. |
 | `kindOf(value)` | `'theme' \| 'palette' \| undefined` | Tells a theme from a palette, by shape. |

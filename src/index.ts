@@ -64,6 +64,7 @@ export type {
   GlazeColorToken,
   GlazeColorTokenExport,
   GlazeColorValue,
+  GlazeContrastResult,
   GlazeColorOverrides,
   GlazeColorOverridesExport,
   GlazeColorCssOptions,

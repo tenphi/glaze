@@ -23,7 +23,7 @@ The package ships ESM and CommonJS with full type declarations and has no runtim
 | [Palettes](./palette.md) | `glaze.palette()`, prefixes, collisions, the primary alias, `glaze.paletteFrom()`. |
 | [Output formats](./output.md) | Every output method and option, color formats, output modes, state aliases, `splitHue`, HDR output. |
 | [Configuration](./configuration.md) | `glaze.configure()` and every `GlazeConfig` field, per-instance overrides, validation and `GlazeError`, warnings. |
-| [Utilities](./utilities.md) | `glaze.format` / `glaze.formatHdr`, the HDR channel helpers, standalone `glaze.shadow` / `glaze.glow`, color math, tone utilities, the contrast solver, role helpers, guards, and the measuring module (`@tenphi/glaze/harness/measure`). |
+| [Utilities](./utilities.md) | `glaze.format` / `glaze.formatHdr`, `glaze.contrast`, the HDR channel helpers, standalone `glaze.shadow` / `glaze.glow`, color math, tone utilities, the contrast solver, role helpers, guards, and the measuring module (`@tenphi/glaze/harness/measure`). |
 
 ## `glaze` and its statics
 
@@ -45,6 +45,7 @@ The package ships ESM and CommonJS with full type declarations and has no runtim
 | `glaze.glow(input)` | `ResolvedColorVariant` | [Utilities](./utilities.md#glazeshadowinput--glazeglowinput) |
 | `glaze.format(variant, format?, pastel?)` | `string` | [Utilities](./utilities.md#glazeformatvariant-format-pastel) |
 | `glaze.formatHdr(variant, hdrFormat?)` | `string \| undefined` | [Utilities](./utilities.md#glazeformathdrvariant-hdrformat) |
+| `glaze.contrast(text, background)` | `GlazeContrastResult` | [Utilities](./utilities.md#glazecontrasttext-background) |
 | `glaze.isColor(value)` | `value is GlazeColorValue` | [Color tokens](./color-tokens.md#glazeiscolorvalue) |
 | `glaze.configure(config)` | `void` | [Configuration](./configuration.md#glazeconfigureconfig) |
 | `glaze.getConfig()` | `GlazeConfigResolved` | [Configuration](./configuration.md#glazegetconfig) |
@@ -97,6 +98,7 @@ All public types are exported with `import type`.
 | Tone and adaptation | `ToneValue`, `RelativeValue`, `ExtremeValue`, `AdaptationMode` | [Color definitions](./color-definitions.md), [Configuration](./configuration.md) |
 | Roles | `Role`, `RoleInput`, `Polarity` | [Color definitions](./color-definitions.md), [Utilities](./utilities.md) |
 | Contrast | `HCPair`, `MinContrast`, `ContrastSpec`, `ContrastPreset`, `ApcaPreset` | [Contrast and high contrast](./contrast.md) |
+| Measuring a pair | `GlazeContrastResult` | [Utilities](./utilities.md#glazecontrasttext-background) |
 | Contrast solver | `ResolvedContrast`, `FindToneForContrastOptions`, `FindToneForContrastResult`, `FindValueForMixContrastOptions`, `FindValueForMixContrastResult` | [Utilities](./utilities.md) |
 | Configuration | `GlazeConfig`, `GlazeConfigOverride`, `GlazeConfigResolved`, `ToneWindow` | [Configuration](./configuration.md) |
 | Color values | `GlazeColorValue`, `HexColor`, `OkhslColor`, `OkhstColor`, `RgbColor`, `OklchColor` | [Color tokens](./color-tokens.md) |

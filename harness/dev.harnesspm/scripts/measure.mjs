@@ -390,16 +390,7 @@ export function parseColor(g, value) {
 
 /** WCAG ratio and APCA Lc of text on a background, with the presets each passes. */
 export function measurePair(g, text, background) {
-  const t = linearOf(g, parseColor(g, text), false);
-  const b = linearOf(g, parseColor(g, background), false);
-  const wcag = g.contrastRatioFromLuminance(
-    g.gamutClampedLuminance(t),
-    g.gamutClampedLuminance(b),
-  );
-  const apca = g.apcaContrast(
-    g.apcaLuminanceFromLinearRgb(t),
-    g.apcaLuminanceFromLinearRgb(b),
-  );
+  const { wcag, apca } = g.glaze.contrast(text, background);
   return {
     text,
     background,

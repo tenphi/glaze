@@ -983,6 +983,18 @@ export type GlazeColorValue =
   | RgbColor
   | OklchColor;
 
+/** What `glaze.contrast(text, background)` measures. */
+export interface GlazeContrastResult {
+  /** WCAG 2 contrast ratio, 1–21. The same either way round. */
+  wcag: number;
+  /**
+   * APCA Lc of the text on the background, signed: positive for dark text on
+   * a lighter background, negative for light text on a darker one. Compare
+   * `Math.abs(apca)` with an APCA target.
+   */
+  apca: number;
+}
+
 /** Color overrides for the `from` and value-shorthand inputs. */
 export interface GlazeColorOverrides {
   /**
