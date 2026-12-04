@@ -7,9 +7,11 @@
  * is solved so the composite lands an exact tone step away from it: darker
  * for `shadow`, lighter for `glow`, in every scheme. Compositing is modeled
  * the way browsers paint it — `source-over` on gamma-encoded sRGB — and the
- * step is measured in the WCAG-shaped tone of the composite's luminance, so
- * it holds on chromatic surfaces too. An optional object (`fg`) scales the
- * step the way bounce light does. The resolver consumes this module per
+ * step is measured in the tone of the composite's luminance, so it holds on
+ * chromatic surfaces too. That tone uses `LIGHTING_EPS` (a 0.02 flare), not
+ * the reference 0.05, so the same step reads alike on light and dark
+ * surfaces. An optional object (`fg`) scales the step the way bounce light
+ * does; the object factor and the pigment's `reach` stay on reference tone. The resolver consumes this module per
  * scheme variant; `glaze.shadow()` / `glaze.glow()` call it directly.
  *
  * HDR glows: with `glowTuning.headroom` above 0, a glow whose target tone
@@ -37,6 +39,7 @@ import {
 } from './okhsl-color-math';
 import { clamp } from './hc-pair';
 import {
+  LIGHTING_EPS,
   fromTone,
   okhslToOkhst,
   okhstToOkhsl,
@@ -283,6 +286,7 @@ export function computeLighting(
       relativeLuminanceFromLinearRgb(
         compositeOverGamma(bgGamma, pigmentGamma, alpha),
       ),
+      LIGHTING_EPS,
     );
   const surfaceTone = toneAt(0);
   const d = kind === 'shadow' ? 1 : -1;
@@ -386,7 +390,8 @@ function pinnedBase(
  * expose.
  *
  * Tone runs past 100 unchanged (`toneFromY` / `yFromTone` are unclamped), so
- * equal tone steps above white are still equal `Y + 0.05` ratios. The gain is
+ * equal steps above white are still equal `Y + 0.02` ratios (`LIGHTING_EPS`,
+ * the axis every lighting step is measured on). The gain is
  * measured on the base as stored, so base × `2^exposure` lands the step to
  * float precision. It lands the whole step, not just the part past white: a
  * base at white (full `reach`) meets SDR with `exposure` → 0 as the target
@@ -408,12 +413,15 @@ function exposeGlow(
   const peak = Math.max(linear[0], linear[1], linear[2]);
   if (!(yBase > 0) || !(peak > 0)) return undefined;
 
-  const m = Math.min(yFromTone(target) / yBase, 2 ** headroom / peak);
+  const m = Math.min(
+    yFromTone(target, LIGHTING_EPS) / yBase,
+    2 ** headroom / peak,
+  );
   if (!(m > 1)) return undefined;
   return {
     ...base,
     exposure: Math.log2(m),
-    reached: toneFromY(yBase * m) - surfaceTone,
+    reached: toneFromY(yBase * m, LIGHTING_EPS) - surfaceTone,
   };
 }
 

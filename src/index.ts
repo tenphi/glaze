@@ -152,6 +152,7 @@ export {
   okhslToOkhst,
   variantToOkhsl,
   REF_EPS,
+  LIGHTING_EPS,
 } from './okhst';
 
 // Re-export color math for advanced use

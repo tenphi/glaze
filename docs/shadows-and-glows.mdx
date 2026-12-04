@@ -45,7 +45,7 @@ export const elevationTheme = {
   hue: 280,
   saturation: 80,
   colors: {
-    surface: { tone: 92, saturation: 0.1 },
+    surface: { tone: 90, saturation: 0.1 },
     'elevation-1': { type: 'glow', bg: 'surface', intensity: 3 },
     'elevation-2': { type: 'glow', bg: 'surface', intensity: 5 },
     'elevation-3': { type: 'glow', bg: 'surface', intensity: 7 },
@@ -87,9 +87,10 @@ theme.colors({
 ```
 
 This sample resolves without warnings. In dark high contrast the `auto`
-surface sits at tone 3, so `card-shadow` and `surface-hover` can't darken it by
-their full step and pin to black there. Light high contrast has room for both,
-so Glaze doesn't warn. See [Unreachable steps](#unreachable-steps).
+surface sits at tone 3, which leaves room for a 5-tone step: `surface-hover`
+just fits, and `card-shadow` can't darken it by its full step and pins to black
+there. Light high contrast has room for it, so Glaze doesn't warn. See
+[Unreachable steps](#unreachable-steps).
 
 Every field is listed in
 [Color definitions](./reference/color-definitions.md#shadowcolordef--glowcolordef);
@@ -97,11 +98,20 @@ this page explains how the overlays behave.
 
 ## The same step on every surface
 
-`intensity` is a step on tone, the WCAG-shaped axis Glaze uses everywhere
-(see [Tone and OKHST](./okhst.mdx)). For neutrals a tone step is a fixed WCAG
-ratio, so 6 tones is about 1.20:1 wherever it lands, and the same number reads
-the same on any surface. APCA cannot express steps this small, so overlays
-are always measured in tone.
+`intensity` is a step on **lighting tone**: the [tone](./okhst.mdx) curve with
+a 0.02 flare (`LIGHTING_EPS`) in place of the 0.05 that tone takes from WCAG.
+A lighting-tone step is a fixed ratio of `Y + 0.02` wherever it lands, so the
+same number reads the same on any surface, light or dark. WCAG's 0.05 is a
+worst-case glare floor, right for contrast minimums but too heavy for a faint
+overlay: on it, a step on a dark surface reads about twice as strong as the
+same step on white. 0.02 sits next to APCA's black threshold (0.022). APCA
+itself cannot express steps this small, so overlays are always measured in
+lighting tone.
+
+Surfaces keep their ordinary tone; only the step is counted in lighting tone.
+The two agree at black and white and differ most in the dark: a tone-95
+surface sits at lighting tone 96, a tone-12 one at about 19, and a tone-3 one
+at 5. That last number is how far a shadow can darken it.
 
 A fixed opacity cannot do this. Below, each surface carries a `shadow` with
 `intensity: 6` (top patch) and a black layer at a fixed 8% (bottom patch); the
@@ -117,8 +127,8 @@ big number is the tone step each one actually paints.
 />
 
 The solved shadow lands 6.0 tones everywhere, at an opacity that climbs as the
-surface darkens. The fixed layer darkens white by almost 6 tones and a tone-12
-surface by little more than one. Glows mirror this:
+surface darkens. The fixed layer darkens white by almost 5 tones and a tone-12
+surface by under 2. Glows mirror this:
 
 <StepCompare
   kind="glow"
@@ -138,7 +148,7 @@ opacity, so a bisection finds the opacity that lands the step, on chromatic
 surfaces too.
 
 The required opacity depends heavily on the surface. A 6-tone shadow needs
-α 0.081 on white, 0.107 on a tone-50 surface, and 0.477 on a tone-10 surface.
+α 0.101 on white, 0.117 on a tone-50 surface, and 0.303 on a tone-10 surface.
 
 There is no opacity cap: when the step is reachable, it is exact. For a
 lighter overlay, lower `intensity`.
@@ -149,8 +159,8 @@ alongside regular colors. The default pigment is neutral, so the values stay
 clean:
 
 ```text
-rgb(0 0 0 / 0.0814)       shadow, 6 tones on white
-oklch(1 0 0 / 0.0953)     glow, 6 tones on a tone-50 surface
+rgb(0 0 0 / 0.1009)       shadow, 6 tones on white
+oklch(1 0 0 / 0.1089)     glow, 6 tones on a tone-50 surface
 ```
 
 The alpha is only meaningful over the surface it was solved for. Paint the
@@ -342,7 +352,8 @@ warns, even if you only use the token in dark mode. On a tone-100 surface it
 leaves the glow transparent. A white written as `'#ffffff'` parses a hair
 below tone 100, so its glow pins to opaque white instead, which paints the
 same over it. Give glows a surface with room in every scheme, like the
-tone-92 surface here.
+tone-90 surface here: at tone 92 the 7-tone level would already pin in
+light.
 
 ## Tinted pigment
 
@@ -405,9 +416,9 @@ field. Both take these `LightingTuning` fields; defaults are in
 
 The step is exact in every column. On light and mid surfaces a tint barely
 changes the composite; on dark surfaces it costs reach and opacity. On the
-figure's tone-12 surface, black reaches about 12 tones and needs α 0.545 for
-the 8-tone shadow; the `tint: 0.3, reach: 0.85` pigment reaches about 10 tones
-and needs α 0.706.
+figure's tone-12 surface (lighting tone 18.7), black reaches about 19 tones
+and needs α 0.352 for the 8-tone shadow; the `tint: 0.3, reach: 0.85` pigment
+reaches about 15 tones and needs α 0.456.
 
 ## Unreachable steps
 
@@ -450,12 +461,12 @@ move them further on their own:
 
 - **High contrast** bypasses the windows, so a page that is white in light mode
   becomes black in dark high contrast. A tone-97 page sits at tone 3 there,
-  which leaves room for less than 3 tones.
+  which leaves room for a 5-tone step.
 - **A manual [contrast level](./schemes.mdx#manual-contrast-level)** widens the
   windows toward the full range, and the dark page nears black faster than an
-  interpolated `intensity` fades. On the default windows, the dark page sits
-  at tone 9.25 at level 0 and about 3.15 at level 50, so `intensity: [8, 0]`
-  asks for 4 tones there.
+  interpolated `intensity` fades. On the default windows, a white page sits
+  at tone 9.25 in dark at level 0 and at tone 1 at level 75, which leaves room
+  for 1.7 tones, while `intensity: [8, 0]` asks for 2 there.
 
 No `intensity` fits every level and both high-contrast schemes, because one
 high-contrast entry serves a white page in light and a black one in dark. So
@@ -526,10 +537,10 @@ objects, …):
 
 ```ts
 const shade = glaze.shadow({ bg: '#ffffff', intensity: 6 });
-// → { h: 0, s: 0, t: 0, alpha: 0.0814… }
+// → { h: 0, s: 0, t: 0, alpha: 0.1008… }
 
 glaze.format(shade, 'rgb');
-// → 'rgb(0 0 0 / 0.0814)'
+// → 'rgb(0 0 0 / 0.1009)'
 
 const lift = glaze.glow({ bg: '#1e1e22', fg: '#3a3a44', intensity: 4 });
 ```
@@ -548,3 +559,13 @@ number darkened white, mid, and dark surfaces by very different amounts, and
 shadow. 3.0 makes `intensity` an exact tone step, makes `fg` the object, and
 adds `glow`. Upgrade steps are in
 [3.0 — shadows and glows](./migration.md#30--shadows-and-glows).
+
+## Coming from 3.3
+
+Up to 3.3, `intensity` was a step on tone itself, with WCAG's 0.05 flare, so
+the same number read about twice as strong on a dark surface as on white. It
+is now a step on lighting tone. The same `intensity` paints more opacity on
+light surfaces and less on dark ones: a 6-tone shadow is α 0.101 on white (was
+0.081) and 0.303 on a tone-10 surface (was 0.477). To keep a shadow's look in
+one scheme, re-pick its `intensity` there; if you raised `objectInfluence`
+only to make light shadows deeper than dark ones, lower it.

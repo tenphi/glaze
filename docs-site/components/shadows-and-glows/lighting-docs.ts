@@ -4,13 +4,15 @@
  * A translucent color only means something over the surface it composites
  * onto, so these helpers model what the browser paints — `source-over` on
  * gamma-encoded sRGB, the same model Glaze solves against — and report the
- * result in tone (the WCAG-shaped luminance axis Glaze measures steps on).
+ * result in lighting tone: the tone of the luminance at `LIGHTING_EPS` (a 0.02
+ * flare), the axis Glaze measures shadow and glow steps on.
  */
 
 import {
   contrastRatioFromLuminance,
   gamutClampedLuminance,
   glaze,
+  LIGHTING_EPS,
   okhslToLinearSrgb,
   relativeLuminanceFromLinearRgb,
   toneFromY,
@@ -39,12 +41,12 @@ function linear(v: ResolvedColorVariant) {
   return okhslToLinearSrgb(h, s, l, v.pastel ?? false);
 }
 
-/** Tone (0–100) of an opaque color's luminance. */
+/** Lighting tone (0–100) of an opaque color's luminance. */
 export function luminanceTone(v: ResolvedColorVariant): number {
-  return toneFromY(relativeLuminanceFromLinearRgb(linear(v)));
+  return toneFromY(relativeLuminanceFromLinearRgb(linear(v)), LIGHTING_EPS);
 }
 
-/** Tone of `over` (with its alpha) composited onto the opaque `under`. */
+/** Lighting tone of `over` (with its alpha) composited onto the opaque `under`. */
 export function compositeTone(
   over: ResolvedColorVariant,
   under: ResolvedColorVariant,
@@ -54,7 +56,7 @@ export function compositeTone(
     toDisplayGamma(linear(over)),
     over.alpha,
   );
-  return toneFromY(relativeLuminanceFromLinearRgb(rgb));
+  return toneFromY(relativeLuminanceFromLinearRgb(rgb), LIGHTING_EPS);
 }
 
 /** Signed tone step `over` paints onto `under`: negative darkens. */

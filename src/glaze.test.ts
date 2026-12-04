@@ -15,7 +15,13 @@ import {
   compositeOverGamma,
 } from './okhsl-color-math';
 import { apcaContrast } from './contrast-solver';
-import { fromTone, toneFromY, variantToOkhsl } from './okhst';
+import {
+  LIGHTING_EPS,
+  fromTone,
+  toneFromY,
+  variantToOkhsl,
+  yFromTone,
+} from './okhst';
 import type {
   ColorMap,
   ContrastSpec,
@@ -3335,10 +3341,13 @@ describe('glaze', () => {
       l: number;
     }
 
-    /** Luminance tone (0–100) of a color the browser paints. */
+    /**
+     * Lighting tone (0–100, `LIGHTING_EPS`: the axis steps are measured on) of
+     * a color the browser paints.
+     */
     function paintedTone(gamma: [number, number, number]): number {
       const lin = gamma.map(sRGBGammaToLinear) as [number, number, number];
-      return toneFromY(relativeLuminanceFromLinearRgb(lin));
+      return toneFromY(relativeLuminanceFromLinearRgb(lin), LIGHTING_EPS);
     }
 
     /**
@@ -3367,6 +3376,13 @@ describe('glaze', () => {
     }
 
     const gray = (tone: number): Okhsl => ({ h: 0, s: 0, l: fromTone(tone) });
+    /**
+     * Reference tone (what `tone` and `t` hold) of a gray at lighting tone
+     * `tone`: a surface with exactly `tone` tones of room above black on the
+     * axis steps are measured on.
+     */
+    const refTone = (tone: number): number =>
+      toneFromY(yFromTone(tone, LIGHTING_EPS));
     const SCHEMES = ['light', 'dark', 'lightContrast', 'darkContrast'] as const;
 
     describe('intensity is an exact tone step', () => {
@@ -3419,15 +3435,15 @@ describe('glaze', () => {
         const alpha = (kind: 'shadow' | 'glow', tone: number) =>
           glaze[kind]({ bg: { h: 0, s: 0, t: tone / 100 }, intensity: 6 })
             .alpha;
-        expect(alpha('shadow', 100)).toBeCloseTo(0.081, 3);
-        expect(alpha('shadow', 92)).toBeCloseTo(0.083, 3);
-        expect(alpha('shadow', 50)).toBeCloseTo(0.107, 3);
-        expect(alpha('shadow', 15)).toBeCloseTo(0.29, 3);
-        expect(alpha('shadow', 10)).toBeCloseTo(0.477, 3);
-        expect(alpha('glow', 92)).toBeCloseTo(0.741, 3);
-        expect(alpha('glow', 50)).toBeCloseTo(0.095, 3);
-        expect(alpha('glow', 15)).toBeCloseTo(0.059, 3);
-        expect(alpha('glow', 10)).toBeCloseTo(0.061, 3);
+        expect(alpha('shadow', 100)).toBeCloseTo(0.101, 3);
+        expect(alpha('shadow', 92)).toBeCloseTo(0.102, 3);
+        expect(alpha('shadow', 50)).toBeCloseTo(0.117, 3);
+        expect(alpha('shadow', 15)).toBeCloseTo(0.217, 3);
+        expect(alpha('shadow', 10)).toBeCloseTo(0.303, 3);
+        expect(alpha('glow', 92)).toBeCloseTo(0.934, 3);
+        expect(alpha('glow', 50)).toBeCloseTo(0.109, 3);
+        expect(alpha('glow', 15)).toBeCloseTo(0.05, 3);
+        expect(alpha('glow', 10)).toBeCloseTo(0.047, 3);
       });
 
       it('direction is fixed per type in every scheme', () => {
@@ -3448,7 +3464,7 @@ describe('glaze', () => {
 
       it('emits a pure black / white pigment that keeps the surface hue', () => {
         const shadow = glaze.shadow({ bg: '#ffffff', intensity: 6 });
-        expect(glaze.format(shadow, 'rgb')).toBe('rgb(0 0 0 / 0.0814)');
+        expect(glaze.format(shadow, 'rgb')).toBe('rgb(0 0 0 / 0.1009)');
         const glow = glaze.glow({ bg: '#000000', intensity: 6 });
         expect(glaze.format(glow, 'rgb')).toMatch(
           /^rgb\(255 255 255 \/ 0\.\d+\)$/,
@@ -3587,9 +3603,14 @@ describe('glaze', () => {
           .spyOn(console, 'warn')
           .mockImplementation(() => undefined);
         try {
-          const v = glaze.shadow({ bg: { h: 0, s: 0, t: 0.1 }, intensity: 20 });
+          // A gray at lighting tone 10: room for 10 of the 20 tones.
+          const tone = refTone(10);
+          const v = glaze.shadow({
+            bg: { h: 0, s: 0, t: tone / 100 },
+            intensity: 20,
+          });
           expect(v.alpha).toBe(1);
-          expect(stepOver(v, gray(10))).toBeCloseTo(10, 4);
+          expect(stepOver(v, gray(tone))).toBeCloseTo(10, 4);
           expect(
             spy.mock.calls.some((c) =>
               String(c[0]).includes('glaze.shadow() cannot reach a 20.0-tone'),
@@ -3641,17 +3662,18 @@ describe('glaze', () => {
 
       it('pins a shadow the level fades to 0 without warning at any level', () => {
         // The dark page nears black faster than the step fades: at level 50 it
-        // sits at about tone 3.15 against a 4-tone step.
+        // sits at about lighting tone 5.7 against a 7-tone step.
         const logged = reachWarnings(() => {
           for (let level = 0; level <= 100; level++) {
-            page('faded-page-shadow', [8, 0], level);
+            page('faded-page-shadow', [14, 0], level);
           }
         });
         expect(logged).toEqual([]);
 
-        const r = page('faded-page-shadow', [8, 0], 50);
-        const darkPage = r.get('surface')!.dark.t * 100;
-        expect(darkPage).toBeLessThan(4);
+        const r = page('faded-page-shadow', [14, 0], 50);
+        const dark = variantToOkhsl(r.get('surface')!.dark);
+        const darkPage = paintedTone(okhslToSrgb(dark.h, dark.s, dark.l));
+        expect(darkPage).toBeLessThan(7);
         // Same pinned solve as before: opaque black, the darkest composite.
         expect(r.get('faded-page-shadow')!.dark).toMatchObject({
           t: 0,
@@ -3659,7 +3681,7 @@ describe('glaze', () => {
         });
         // Light has room, so the interpolated step is exact there.
         expect(stepIn(r, 'faded-page-shadow', 'surface', 'light')).toBeCloseTo(
-          4,
+          7,
           4,
         );
       });
@@ -3716,23 +3738,24 @@ describe('glaze', () => {
       });
 
       it('still warns at the authored windows, in auto mode and at level 0', () => {
-        // The default dark page sits at tone 9.25: no room for 12 tones.
+        // The default dark page sits at tone 9.25, lighting tone 15.1: no room
+        // for 16 tones.
         for (const [label, level] of [
           ['auto', undefined],
           ['level 0', 0],
         ] as const) {
           const logged = reachWarnings(() =>
-            page(`authored-deep-shadow-${label}`, 12, level),
+            page(`authored-deep-shadow-${label}`, 16, level),
           );
           expect(logged).toHaveLength(1);
           expect(logged[0]).toContain(
-            `shadow "authored-deep-shadow-${label}" cannot reach a 12.0-tone ` +
-              'step in dark scheme (reached 9.2 at full strength)',
+            `shadow "authored-deep-shadow-${label}" cannot reach a 16.0-tone ` +
+              'step in dark scheme (reached 15.1 at full strength)',
           );
         }
         // At level 50 the same step fits light, so dark pins quietly.
         expect(
-          reachWarnings(() => page('authored-deep-shadow-50', 12, 50)),
+          reachWarnings(() => page('authored-deep-shadow-50', 16, 50)),
         ).toEqual([]);
       });
 
@@ -3746,7 +3769,7 @@ describe('glaze', () => {
             contrastLevel === undefined ? undefined : { contrastLevel },
           );
           theme.colors({
-            tip: { tone: 6, mode: 'fixed' },
+            tip: { tone: 2, mode: 'fixed' },
             [name]: { type: 'shadow', bg: 'tip', intensity: [4, 14] },
           });
           return theme.resolve();
@@ -3837,15 +3860,19 @@ describe('glaze', () => {
           .spyOn(console, 'warn')
           .mockImplementation(() => undefined);
         try {
-          const bg = { h: 0, s: 0, t: 0.12 };
+          // A gray at lighting tone 12: a pure pigment has all 12 tones of
+          // room, while a `reach: 0.8` one sits at a fifth of the surface's
+          // reference tone, which leaves it short of 10.
+          const tone = refTone(12);
+          const bg = { h: 0, s: 0, t: tone / 100 };
           const pure = glaze.shadow({ bg, intensity: 11 });
           const tinted = glaze.shadow({
             bg,
             intensity: 11,
             tuning: { tint: 0.3, reach: 0.8 },
           });
-          expect(stepOver(pure, gray(12))).toBeCloseTo(11, 4);
-          expect(stepOver(tinted, gray(12))).toBeLessThan(10);
+          expect(stepOver(pure, gray(tone))).toBeCloseTo(11, 4);
+          expect(stepOver(tinted, gray(tone))).toBeLessThan(10);
         } finally {
           spy.mockRestore();
         }

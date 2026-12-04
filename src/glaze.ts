@@ -343,8 +343,8 @@ glaze.format = function format(
  * ```ts
  * const v = glaze.glow({ bg: '#ffffff', intensity: 12, tuning: { headroom: 1 } });
  * glaze.format(v);                   // SDR: 'oklch(1 0 0)'
- * glaze.formatHdr(v);                // 'color(srgb 1.1813 1.1813 1.1813)'
- * glaze.formatHdr(v, 'srgb-linear'); // 'color(srgb-linear 1.4631 1.4631 1.4631)'
+ * glaze.formatHdr(v);                // 'color(srgb 1.2332 1.2332 1.2332)'
+ * glaze.formatHdr(v, 'srgb-linear'); // 'color(srgb-linear 1.615 1.615 1.615)'
  * ```
  */
 glaze.formatHdr = function formatHdr(

@@ -528,7 +528,7 @@ export function readingNote(route, body) {
   ];
   if (tables) {
     note.push(
-      "In the tables, `tone` is 0–100. An overlay has its opacity `α` and the `step` it paints on the color under it (`of` the step it asked for, when it can't reach it). `Δ` is the tone step from the base, and `h` and `s` are the resolved OKHSL hue (0–360) and saturation (0–1). Contrast against the base is a WCAG ratio (`4.5:1`) or an APCA `Lc`, which takes the base as the text when the color is a surface; `misses` names a floor the color does not meet.",
+      "In the tables, `tone` is 0–100. An overlay has its opacity `α` and the `step` it paints on the color under it, in lighting tone, the axis shadow and glow `intensity` counts (`of` the step it asked for, when it can't reach it). `Δ` is the tone step from the base, and `h` and `s` are the resolved OKHSL hue (0–360) and saturation (0–1). Contrast against the base is a WCAG ratio (`4.5:1`) or an APCA `Lc`, which takes the base as the text when the color is a surface; `misses` names a floor the color does not meet.",
     );
   }
   return note.join('\n\n');

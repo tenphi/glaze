@@ -20,7 +20,7 @@ import {
   relativeLuminanceFromLinearRgb,
   toDisplayGamma,
 } from '../../../src/okhsl-color-math.ts';
-import { toneFromY } from '../../../src/okhst.ts';
+import { LIGHTING_EPS, toneFromY } from '../../../src/okhst.ts';
 import type { ResolvedColorVariant } from '../../../src/index.ts';
 
 const Cells = tasty({
@@ -63,7 +63,10 @@ export interface LightingStripProps {
   caption?: ReactNode;
 }
 
-/** Tone the browser's `source-over` composite of `over` on `under` lands at. */
+/**
+ * Lighting tone (`LIGHTING_EPS`, the axis steps are measured on) the browser's
+ * `source-over` composite of `over` on `under` lands at.
+ */
 function compositeTone(
   under: ResolvedColorVariant,
   over: ResolvedColorVariant,
@@ -77,6 +80,7 @@ function compositeTone(
     relativeLuminanceFromLinearRgb(
       compositeOverGamma(gamma(under), gamma(over), alpha),
     ),
+    LIGHTING_EPS,
   );
 }
 

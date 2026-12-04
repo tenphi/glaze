@@ -165,7 +165,7 @@ Windows are validated where they enter: by `configure()` on the spot, and for a 
 
 ## Glow headroom
 
-`glowTuning.headroom` lets a glow go past SDR white. It counts stops above white, doublings of white's luminance: `1` allows up to 2× white (tone 121.98), `2` up to 4× (tone 144.34). At the default `0` nothing changes and no variant carries an HDR value. What an HDR glow is for, and where browsers stand: [HDR glows](../hdr.mdx).
+`glowTuning.headroom` lets a glow go past SDR white. It counts stops above white, doublings of white's luminance: `1` allows up to 2× white (lighting tone 117.38, so a glow on white can rise about 17 tones), `2` up to 4× (lighting tone 134.88). At the default `0` nothing changes and no variant carries an HDR value. What an HDR glow is for, and where browsers stand: [HDR glows](../hdr.mdx).
 
 ```ts
 glaze.configure({ glowTuning: { headroom: 1 } });
@@ -530,7 +530,7 @@ With a [`headroom`](#glow-headroom), a glow whose HDR value covers the step prin
 
 ```text
 glaze: glow "big" cannot reach a 30.0-tone step in light scheme even
-  with 1 stop of headroom (reached 22.0).
+  with 1 stop of headroom (reached 17.4).
 Lower the intensity or raise `headroom`.
 ```
 

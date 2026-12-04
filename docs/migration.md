@@ -128,6 +128,26 @@ chain; flagging the rest cuts the token set each theme emits dramatically.
 
 ## Upgrading Glaze
 
+### 3.4 — shadow and glow steps in lighting tone
+
+A shadow's or glow's `intensity` is now measured in lighting tone: the tone
+curve with a 0.02 flare in place of WCAG's 0.05. The same `intensity` paints
+more opacity on light surfaces and less on dark ones, so a step reads alike in
+both. Surfaces, contrast and every stored tone are unchanged, and so is an
+authoring snapshot: the same snapshot resolves to the new opacities.
+
+- **To keep a shadow's dark look**, raise its `intensity` until dark is back
+  where it was; light then gets deeper. To keep its light look, lower it.
+- **An `objectInfluence` raised, or an `fg` pointed at text, only to make
+  light shadows deeper than dark ones** did by hand what lighting tone now does:
+  drop it.
+- **HDR glows** land their target in lighting tone too: a 12-tone glow on white
+  with 1 stop of headroom is now `color(srgb 1.2332 …)` (was 1.1813). One stop
+  of headroom reaches lighting tone 117.38, so it covers about 17 tones past
+  white.
+
+Numbers and the reasoning: [Coming from 3.3](./shadows-and-glows.mdx#coming-from-33).
+
 ### 3.0 — shadows and glows
 
 `shadow` was rebuilt so `intensity` produces the same visible change on every
@@ -153,7 +173,8 @@ What changed:
   exactly `intensity`.
 - **The pigment is neutral by default**: pure black for `shadow`, pure white
   for `glow`. The surface keeps its hue and the output is clean: `intensity: 10`
-  on a white surface emits `rgb(0 0 0 / 0.1326)`, which composites to tone 90.
+  on a white surface emits `rgb(0 0 0 / 0.163)`, which composites 10 tones
+  darker (in lighting tone, since 3.4: see [Coming from 3.3](./shadows-and-glows.mdx#coming-from-33)).
 - **The `ShadowTuning` fields were replaced.** `saturationFactor`,
   `maxSaturation`, `lightnessFactor`, `lightnessBounds`, `minGapTarget`,
   `alphaMax`, and `bgHueBlend` are gone. The new knobs are `objectInfluence`,

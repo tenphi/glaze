@@ -626,7 +626,7 @@ theme.colors({
 theme.tokens({ format: 'rgb' }).light;
 // → {
 //   …,
-//   'accent-pressed': 'rgb(0 0 0 / 0.1697)',
+//   'accent-pressed': 'rgb(0 0 0 / 0.1869)',
 //   scrim: 'rgb(0 0 0 / 0.5)',
 // }
 
@@ -635,7 +635,7 @@ theme.dtcg().light['accent-pressed'].$value;
 //   colorSpace: 'srgb',
 //   components: [0, 0, 0],
 //   hex: '#000000',
-//   alpha: 0.16972,
+//   alpha: 0.18692,
 // }
 ```
 
@@ -668,14 +668,14 @@ const v = glaze.glow({
   tuning: { headroom: 1 },
 });
 
-glaze.formatHdr(v); // 'color(srgb 1.1813 1.1813 1.1813)'
+glaze.formatHdr(v); // 'color(srgb 1.2332 1.2332 1.2332)'
 glaze.formatHdr(v, 'srgb-linear');
-// → 'color(srgb-linear 1.4631 1.4631 1.4631)'
+// → 'color(srgb-linear 1.615 1.615 1.615)'
 ```
 
 [`glaze.formatHdr()`](./utilities.md#glazeformathdrvariant-hdrformat) writes one variant's HDR value, and returns `undefined` for a variant without one. With `'srgb-linear'` it writes the same color in linear light; exporters always write `'srgb'`. For the channels as numbers, [`hdrToSrgb()` / `hdrToLinearSrgb()`](./utilities.md#hdrtosrgbhdr--hdrtolinearsrgbhdr) return the extended sRGB and the linear ones; [`formatSrgb` and `formatSrgbLinear`](./utilities.md#format-writers) write such channels as strings.
 
-A white base keeps its surface's `h` and `s`: in `glaze(280, 80, { glowTuning: { headroom: 1 } })`, a 12-tone glow on a `tone: 100` surface has `hdr` `{ h: 280, s: 0.8, t: 1, exposure: 0.5489… }`, which is still white. Check `t` before reading `s` as chroma.
+A white base keeps its surface's `h` and `s`: in `glaze(280, 80, { glowTuning: { headroom: 1 } })`, a 12-tone glow on a `tone: 100` surface has `hdr` `{ h: 280, s: 0.8, t: 1, exposure: 0.6915… }`, which is still white. Check `t` before reading `s` as chroma.
 
 ### HDR in each exporter
 
@@ -705,7 +705,7 @@ Order matters too. Wire each `css()` HDR block after the SDR blocks, under the s
 | Field | Type | Description |
 | --- | --- | --- |
 | `exposure` | `number` | Gain over `base` in stops, rounded to 6 decimals. |
-| `tone` | `number` | Luminance tone of the HDR value, rounded to 4 decimals. Past 100 when the headroom covers the step. A saturated base capped by `headroom` can land below 100. |
+| `tone` | `number` | Luminance tone of the HDR value on the ordinary tone axis (`REF_EPS`), rounded to 4 decimals. Past 100 when the headroom covers the step. The step is measured in [lighting tone](../shadows-and-glows.mdx#the-same-step-on-every-surface), so a 12-tone glow on white reads 115.14 here (lighting tone 112). A saturated base capped by `headroom` can land below 100. |
 | `base` | `DtcgSrgbColorValue` | The opaque base, what SDR paints at its brightest. Always sRGB with a `hex`, whatever `colorSpace`; never pastel; no `alpha`. |
 | `value` | `{ colorSpace: 'srgb', components: [r, g, b] }` | The HDR color, `base` times `2^exposure` in linear light, as extended sRGB: the same numbers as the [HDR string](#hdr-strings), to 6 decimals. Only the brightest component is guaranteed above 1. |
 

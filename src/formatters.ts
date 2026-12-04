@@ -590,7 +590,8 @@ const DTCG_EXTENSION_NAMESPACE = 'me.tenphi.glaze';
 
 /**
  * The DTCG form of an HDR value: `exposure` in stops, the luminance `tone`
- * it lands (past 100 unless `headroom` caps a saturated base short of it), the
+ * it lands on the ordinary tone axis (`REF_EPS`, not the lighting axis its
+ * step is measured on; past 100 unless `headroom` caps a saturated base short of it), the
  * opaque `base` as a DTCG sRGB color (always sRGB, whatever `colorSpace`, and
  * never pastel — the base is standard OKHSL), and the HDR color as extended
  * sRGB components (the numbers of `glaze.formatHdr()`), the brightest above 1.

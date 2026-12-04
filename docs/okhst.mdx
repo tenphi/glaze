@@ -150,7 +150,9 @@ The transfer has no ceiling: `toneFromY` keeps counting past SDR white
 Each stop, a doubling of `Y`, adds about 22 tones. The scale is still a
 logarithm of `Y + 0.05`, so equal tone steps past 100 are still equal ratios of
 `Y + 0.05`: 12 tones past white (`Y` 1.4631, tone 112) is the same ratio as a
-12-tone step anywhere else. Contrast does not carry over. WCAG and APCA are
+12-tone step anywhere else. A glow's step is measured on the lighting axis
+instead ([below](#reference-and-render-epsilon)), so a 12-tone glow on white
+lands at `Y` 1.615. Contrast does not carry over. WCAG and APCA are
 defined only up to SDR white, so a tone past 100 has no contrast meaning, and
 the contrast solver never searches there.
 
@@ -313,6 +315,13 @@ final OKHSL lightness, then stores `toTone(l, REF_EPS)`, so deltas and contrast
 calculations stay on the reference scale. For example,
 `lightTone: { lo: 10, hi: 100, eps: 0.2 }` stores authored tone 50 at 63.89
 instead of 52.47: mid tones bend lighter. Most palettes should keep the default.
+
+A third value, `LIGHTING_EPS = 0.02`, measures only shadow and glow steps: their
+`intensity` counts tones on the same curve with a 0.02 flare, near APCA's black
+threshold. WCAG's 0.05 is a worst-case glare floor, right for contrast minimums,
+but on it a faint overlay on a dark surface reads about twice as strong as the
+same step on white. Surfaces, stored tones and contrast stay on the reference
+axis; see [The same step on every surface](./shadows-and-glows.mdx#the-same-step-on-every-surface).
 
 ## The scheme pipeline
 
