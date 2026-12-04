@@ -39,6 +39,17 @@ import type { AdaptationMode, GlazeConfigResolved, ToneWindow } from './types';
  */
 export const REF_EPS = 0.05;
 
+/**
+ * Eps of the axis a shadow or glow step (`intensity`) is measured on: the
+ * same tone curve with a 0.02 flare in place of WCAG's 0.05, near APCA's
+ * black threshold (0.022). WCAG's flare is a worst-case glare floor, right for
+ * contrast minimums but too heavy for a faint overlay: on it a step on a dark
+ * surface reads about twice as strong as the same step on white. At 0.02 the
+ * same `intensity` reads alike in light and dark. Overlays only; contrast and
+ * every stored tone stay on {@link REF_EPS}.
+ */
+export const LIGHTING_EPS = 0.02;
+
 // ============================================================================
 // Gray luminance <-> OKHSL lightness (closed form)
 // ============================================================================

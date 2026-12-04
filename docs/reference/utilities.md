@@ -25,10 +25,10 @@ import { glaze } from '@tenphi/glaze';
 
 const shade = glaze.shadow({ bg: '#ffffff', intensity: 6 });
 
-glaze.format(shade); // 'oklch(0 0 0 / 0.0814)'
-glaze.format(shade, 'rgb'); // 'rgb(0 0 0 / 0.0814)'
-glaze.format(shade, 'hex'); // '#00000015'
-glaze.format(shade, 'okhst'); // 'okhst(0 0% 0% / 0.0814)'
+glaze.format(shade); // 'oklch(0 0 0 / 0.1009)'
+glaze.format(shade, 'rgb'); // 'rgb(0 0 0 / 0.1009)'
+glaze.format(shade, 'hex'); // '#0000001a'
+glaze.format(shade, 'okhst'); // 'okhst(0 0% 0% / 0.1009)'
 
 const accent = glaze.color(
   { hue: 280, saturation: 80, tone: 60 },
@@ -76,10 +76,10 @@ const v = glaze.glow({
 });
 
 glaze.format(v); // 'oklch(1 0 0)' — SDR, pinned at white
-v.hdr; // → { h: 0, s: 0, t: 1, exposure: 0.5489… }
-glaze.formatHdr(v); // 'color(srgb 1.1813 1.1813 1.1813)'
+v.hdr; // → { h: 0, s: 0, t: 1, exposure: 0.6915… }
+glaze.formatHdr(v); // 'color(srgb 1.2332 1.2332 1.2332)'
 glaze.formatHdr(v, 'srgb-linear');
-// → 'color(srgb-linear 1.4631 1.4631 1.4631)'
+// → 'color(srgb-linear 1.615 1.615 1.615)'
 
 const shade = glaze.shadow({ bg: '#ffffff', intensity: 6 });
 glaze.formatHdr(shade); // undefined
@@ -188,30 +188,30 @@ glaze.glow(input: GlazeGlowInput): ResolvedColorVariant
 - There are no schemes here: call it once per surface you composite onto. Per-instance config overrides don't apply; only the global tuning does.
 - The result is `{ h, s, t, alpha }` with no `pastel` flag. Format it with `glaze.format()`.
 - Compositing is modeled the way browsers paint (`source-over` on gamma-encoded sRGB), and the pigment is an sRGB color, so the result itself can't go past sRGB white. With a `headroom` (from `tuning` or the global `glowTuning`), a glow whose step would pass white also returns [`hdr`](./color-definitions.md#hdr-values-resolvedhdr); format it with [`glaze.formatHdr()`](#glazeformathdrvariant-hdrformat), or read its channels with [`hdrToSrgb()`](#hdrtosrgbhdr--hdrtolinearsrgbhdr).
-- An out-of-reach step pins to the pigment's strongest composite and warns `glaze: glaze.glow() cannot reach a 5.0-tone step …`. A glow whose HDR value covers the step doesn't warn; one capped by its `headroom` warns `… even with 1 stop of headroom (reached 22.0). …` ([details](./configuration.md#shadow-or-glow-out-of-reach)).
+- An out-of-reach step pins to the pigment's strongest composite and warns `glaze: glaze.glow() cannot reach a 5.0-tone step …`. A glow whose HDR value covers the step doesn't warn; one capped by its `headroom` warns `… even with 1 stop of headroom (reached 17.4). …` ([details](./configuration.md#shadow-or-glow-out-of-reach)).
 
 ```ts
 glaze.shadow({ bg: '#ffffff', intensity: 6 });
-// → { h: 0, s: 0, t: 0, alpha: 0.0814… }
+// → { h: 0, s: 0, t: 0, alpha: 0.1008… }
 
 // The same 6-tone step needs more opacity on darker surfaces:
 const mid = { h: 0, s: 0, t: 0.5 };
 const deep = { h: 0, s: 0, t: 0.1 };
-glaze.shadow({ bg: mid, intensity: 6 }).alpha; // 0.1066…
-glaze.shadow({ bg: deep, intensity: 6 }).alpha; // 0.4769…
+glaze.shadow({ bg: mid, intensity: 6 }).alpha; // 0.1174…
+glaze.shadow({ bg: deep, intensity: 6 }).alpha; // 0.3029…
 
 const lift = glaze.glow({ bg: '#1e1e22', fg: '#3a3a44', intensity: 4 });
-glaze.format(lift); // 'oklch(1 0 0 / 0.0466)'
+glaze.format(lift); // 'oklch(1 0 0 / 0.0336)'
 
 glaze.glow({
   bg: 'oklch(0.3 0.02 280)',
   intensity: 6,
   tuning: { tint: 0.3, reach: 0.85 },
 });
-// → { h: 280, s: 0.3, t: 0.8712…, alpha: 0.0745… }
+// → { h: 280, s: 0.3, t: 0.8712…, alpha: 0.0617… }
 
 // A 12-tone glow on a tone-95 gray passes white: SDR pins at
-// opaque white, HDR lands tone 107
+// opaque white, HDR lands lighting tone 108
 glaze.glow({
   bg: { h: 0, s: 0, t: 0.95 },
   intensity: 12,
@@ -222,7 +222,7 @@ glaze.glow({
 //   s: 0,
 //   t: 1,
 //   alpha: 1,
-//   hdr: { h: 0, s: 0, t: 1, exposure: 0.3212… },
+//   hdr: { h: 0, s: 0, t: 1, exposure: 0.4619… },
 // }
 ```
 
@@ -366,6 +366,7 @@ The tone transfer behind OKHST. The model and why `eps` is `0.05`: [Tone and OKH
 | `okhslToOkhst({ h, s, l })` | OKHSL → `{ h, s, t }` (`t` 0–1). |
 | `variantToOkhsl(variant)` | A `ResolvedColorVariant` → `{ h, s, l }` for rendering. `alpha` and `pastel` stay on the variant. |
 | `REF_EPS` | `0.05` — the reference eps of the canonical tone axis. |
+| `LIGHTING_EPS` | `0.02` — the eps of the lighting axis that shadow and glow `intensity` is measured on: `toneFromY(y, LIGHTING_EPS)`. See [The same step on every surface](../shadows-and-glows.mdx#the-same-step-on-every-surface). |
 
 `toTone` / `fromTone` measure luminance as a gray of that lightness, so they are exact for neutrals; a chromatic color's real luminance drifts slightly from its tone.
 

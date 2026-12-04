@@ -1658,8 +1658,9 @@ export interface GlazeDtcgHdr {
   /** Gain over `base` in stops (`log2` of the linear factor), above 0. */
   exposure: number;
   /**
-   * Luminance tone of the HDR value (e.g. `112`) — past 100 when the headroom
-   * covers the step; a saturated base capped by `headroom` can land below 100,
+   * Luminance tone of the HDR value on the ordinary tone axis (`REF_EPS`;
+   * e.g. `115.14` for a 12-tone glow on white, whose step is measured in
+   * lighting tone) — past 100 when the headroom covers the step; a saturated base capped by `headroom` can land below 100,
    * though its brightest channel still exceeds 1.
    */
   tone: number;

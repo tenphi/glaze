@@ -50,16 +50,17 @@ page is SDR; skip it unless you target HDR displays.
 
 ## When a glow gets an HDR value
 
-[Tone runs on past 100](./okhst.mdx#tone-above-100) on the same curve: one
-stop above SDR white (`Y` 2) is tone 121.98, two stops (`Y` 4) tone 144.34,
-and 12 tones past white is the same `Y + 0.05` ratio as a 12-tone step
+A glow's step is counted in
+[lighting tone](./shadows-and-glows.mdx#the-same-step-on-every-surface), and
+like [tone](./okhst.mdx#tone-above-100) it runs on past 100 on the same curve:
+one stop above SDR white (`Y` 2) is lighting tone 117.38, two stops (`Y` 4)
+134.88, and 12 tones past white is the same `Y + 0.02` ratio as a 12-tone step
 anywhere. WCAG and APCA end at white, so Glaze makes no contrast claim above
 100. A glow can't be a `bg`, `fg`, `base`, or mix input, so an HDR value never
 reaches the contrast solver.
 
 A glow gets an HDR value when three things hold: its `headroom` is above 0,
-its target tone (the surface's luminance tone plus `intensity × k`) passes
-100, and SDR is pinned at its brightest. That means the pigment at full
+its target (the surface's lighting tone plus `intensity × k`) passes 100, and SDR is pinned at its brightest. That means the pigment at full
 opacity, or a white surface (tone 100) at opacity 0, since no pigment can lift
 it. Below white nothing changes, dark-scheme glows included. A pigment that
 can't lift a non-white surface at all (`reach: 0` on a gray surface, say)
@@ -99,7 +100,7 @@ Headroom counts stops (doublings of SDR white's luminance), not a
 The gain is capped per channel, so no linear channel of the HDR value passes
 `2^headroom`. On a neutral glow that caps luminance: a 30-tone glow on white
 with 1 stop of headroom ends at `color(srgb 1.3533 1.3533 1.3533)` (linear 2
-per channel), tone 121.98, and warns (below). A saturated base hits the cap on
+per channel), lighting tone 117.38, and warns (below). A saturated base hits the cap on
 its brightest channel first, so its HDR tone can stay below 100.
 
 How much of that a display shows depends on its headroom at the moment, which
@@ -116,7 +117,7 @@ that logs its own warning. A 30-tone glow on white with 1 stop of headroom:
 
 ```text
 glaze: glow "surface-flare" cannot reach a 30.0-tone step in light
-  scheme even with 1 stop of headroom (reached 22.0).
+  scheme even with 1 stop of headroom (reached 17.4).
 Lower the intensity or raise `headroom`.
 ```
 
@@ -135,7 +136,7 @@ one on a dark gray.
   after={
     "const glow = theme.resolve().get('surface-glow')!.light;\n" +
     'glaze.formatHdr(glow);\n' +
-    "// → 'color(srgb 1.1813 1.1813 1.1813)'"
+    "// → 'color(srgb 1.2332 1.2332 1.2332)'"
   }
 />
 
@@ -149,28 +150,30 @@ The same numbers in every scheme:
 
 | Glow | SDR | HDR |
 | --- | --- | --- |
-| `surface-glow`, light and light HC | White at α 0 | 1.1813 per channel (linear 1.4631), 0.549 stops, tone 112 |
-| `surface-glow`, dark and dark HC | White at α 0.1237 (α 0.1603 in dark HC) | None: the dark surface has room |
-| `near-glow`, all four | Opaque white, 5 of 12 tones | 1.1026 per channel (linear 1.2494), 0.321 stops, tone 107 |
-| `inverse-glow`, all four | White at α 0.1155 | None: the target is tone 24 |
+| `surface-glow`, light and light HC | White at α 0 | 1.2332 per channel (linear 1.615), 0.692 stops, lighting tone 112 |
+| `surface-glow`, dark and dark HC | White at α 0.0979 (α 0.1124 in dark HC) | None: the dark surface has room |
+| `near-glow`, all four | Opaque white, 4 of 12 tones | 1.1505 per channel (linear 1.3773), 0.462 stops, lighting tone 108 |
+| `inverse-glow`, all four | White at α 0.0963 | None: the target is lighting tone 31 |
 
-`near-glow` shows the split: SDR pins it to opaque white 7 tones short, and
-its HDR value lands those 7. In dark, `surface` sits at tone 9.25 (luminance
-tone 8.5, so the glow's target is tone 20.5), and `surface-glow` is an
-ordinary translucent glow there.
+`near-glow` shows the split: `near` sits at lighting tone 96, so SDR pins the
+glow to opaque white 8 tones short, and its HDR value lands those 8. In dark,
+`surface` sits at tone 9.25 (lighting tone 14.1, so the glow's target is
+lighting tone 26.1), and `surface-glow` is an ordinary translucent glow
+there.
 
 ## Crossing white
 
 A full-reach glow meets SDR at the boundary. On a gray tone-95 surface (like
-`near`) a 4.9-tone glow is white at α 0.9794 and a 5-tone glow is opaque
-white, both without an HDR value. At 5.1 tones it adds
-`color(srgb 1.0014 1.0014 1.0014)`, 0.0046 stops.
+`near`, lighting tone 96.0) a 3.9-tone glow is white at α 0.9755, without an
+HDR value. At 4.1 tones it is opaque white and adds
+`color(srgb 1.0019 1.0019 1.0019)`, 0.0061 stops.
 
 A glow with `reach` below 1 doesn't meet it. Its pigment sits below white, so
 it stays short and warns until its target passes 100, then its HDR value lands
 the whole step at once. A `reach: 0.5` glow on a gray tone-90 surface
-paints tone 95 for any step from 5 to 10. Past 10, its HDR value jumps straight to
-tone 100 (0.2315 stops over the pigment). Keep `reach` at 1 on a glow that
+(lighting tone 92.0) paints tone 95 (lighting tone 96.0) for any step from 4
+to 8. Past 8, its HDR value jumps straight to white (0.2315 stops over the
+pigment). Keep `reach` at 1 on a glow that
 may cross white.
 
 ## Extended sRGB
@@ -178,7 +181,7 @@ may cross white.
 Glaze writes an HDR value as `color(srgb R G B)` with channels past 1: the
 sRGB curve continued past SDR white, so `1` is white and one stop above it is
 `1.3533`. `glaze.formatHdr(variant, 'srgb-linear')` writes the same color in
-linear light (`color(srgb-linear 1.4631 1.4631 1.4631)` for `surface-glow`),
+linear light (`color(srgb-linear 1.615 1.615 1.615)` for `surface-glow`),
 and a browser converts either one into the other exactly. The format doesn't
 follow `format`: CSS clamps `oklch()` lightness at 1, and `rgb()` / `hsl()`
 can't go past white.
@@ -267,12 +270,12 @@ scheme, and repeats a color's SDR declaration where its own scheme has none:
 
 ```css
 /* hdr.light */
---surface-glow-color: color(srgb 1.1813 1.1813 1.1813);
---near-glow-color: color(srgb 1.1026 1.1026 1.1026);
+--surface-glow-color: color(srgb 1.2332 1.2332 1.2332);
+--near-glow-color: color(srgb 1.1505 1.1505 1.1505);
 
 /* hdr.dark */
 --surface-glow-color: oklch(1 0 0 / 0.1237);
---near-glow-color: color(srgb 1.1026 1.1026 1.1026);
+--near-glow-color: color(srgb 1.1505 1.1505 1.1505);
 ```
 
 On a dark HDR display, both the light and the dark HDR blocks match. The dark
@@ -290,7 +293,7 @@ value:
 theme.tasty({ modes: { hdr: true } })['#surface-glow'];
 // → {
 //   '': 'oklch(1 0 0 / 0)',
-//   '@media(dynamic-range: high)': 'color(srgb 1.1813 1.1813 1.1813)',
+//   '@media(dynamic-range: high)': 'color(srgb 1.2332 1.2332 1.2332)',
 //   '@media(prefers-color-scheme: dark)': 'oklch(1 0 0 / 0.1237)',
 // }
 ```
@@ -313,15 +316,15 @@ and `highContrast` (for example `'@hdr'`, which emits keys such as
 
 @media (dynamic-range: high) {
   :root {
-    --color-surface-glow: color(srgb 1.1813 1.1813 1.1813);
-    --color-near-glow: color(srgb 1.1026 1.1026 1.1026);
+    --color-surface-glow: color(srgb 1.2332 1.2332 1.2332);
+    --color-near-glow: color(srgb 1.1505 1.1505 1.1505);
   }
 }
 
 @media (dynamic-range: high) {
   .dark {
     --color-surface-glow: oklch(1 0 0 / 0.1237);
-    --color-near-glow: color(srgb 1.1026 1.1026 1.1026);
+    --color-near-glow: color(srgb 1.1505 1.1505 1.1505);
   }
 }
 ```
@@ -336,14 +339,14 @@ always present and possibly empty:
 theme.json({ modes: { hdr: true } })['surface-glow'];
 // → {
 //   light: 'oklch(1 0 0 / 0)',
-//   lightHdr: 'color(srgb 1.1813 1.1813 1.1813)',
+//   lightHdr: 'color(srgb 1.2332 1.2332 1.2332)',
 //   dark: 'oklch(1 0 0 / 0.1237)',
 // }
 
 theme.tokens({ modes: { hdr: true } }).darkHdr;
 // → {
 //   'surface-glow': 'oklch(1 0 0 / 0.1237)',
-//   'near-glow': 'color(srgb 1.1026 1.1026 1.1026)',
+//   'near-glow': 'color(srgb 1.1505 1.1505 1.1505)',
 // }
 ```
 
@@ -371,8 +374,8 @@ documents that have one. This is `light['surface-glow']`;
   "$extensions": {
     "me.tenphi.glaze": {
       "hdr": {
-        "exposure": 0.548987,
-        "tone": 112,
+        "exposure": 0.691503,
+        "tone": 115.1424,
         "base": {
           "colorSpace": "srgb",
           "components": [1, 1, 1],
@@ -380,7 +383,7 @@ documents that have one. This is `light['surface-glow']`;
         },
         "value": {
           "colorSpace": "srgb",
-          "components": [1.181265, 1.181265, 1.181265]
+          "components": [1.233211, 1.233211, 1.233211]
         }
       }
     }
@@ -393,8 +396,11 @@ documents that have one. This is `light['surface-glow']`;
 - `exposure` is the gain over `base` in stops.
 - `value` is `base × 2^exposure` in linear light, written as extended sRGB:
   the numbers of the CSS string, to 6 decimals. Only its brightest component is guaranteed above 1.
-- `tone` is the HDR value's tone: past 100 when the headroom covers the step,
-  though a saturated base that the cap stops early can land below.
+- `tone` is the HDR value's tone on the ordinary tone axis, the one every
+  other tone uses: past 100 when the headroom covers the step, though a
+  saturated base that the cap stops early can land below. The step itself is
+  measured in lighting tone, so this 12-tone glow, at lighting tone 112,
+  reads 115.14 here.
 
 Style Dictionary and Terrazzo keep `$extensions`, but their built-in color
 transforms expect components from 0 to 1, so read the extension with a
@@ -413,7 +419,7 @@ const flare = glaze.glow({
 });
 
 glaze.formatHdr(flare);
-// → 'color(srgb 1.1813 1.1813 1.1813)'
+// → 'color(srgb 1.2332 1.2332 1.2332)'
 ```
 
 ## Where it shows

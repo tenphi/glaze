@@ -400,8 +400,8 @@ theme.colors({
   'accent-pressed': { type: 'shadow', bg: 'accent', intensity: [8, 14] },
   'accent-hover': { type: 'glow', bg: 'accent', intensity: 6 },
 });
-// 'card-shadow', light: oklch(0 0 0 / 0.1066)
-// 'accent-hover', light: oklch(1 0 0 / 0.0948)
+// 'card-shadow', light: oklch(0 0 0 / 0.1312)
+// 'accent-hover', light: oklch(1 0 0 / 0.1059)
 ```
 
 - **Object factor.** With `fg`, the step is `intensity × k`, where `k = max(0, 1 + β · d · (t_bg − t_fg) / 100)`, `d = +1` for a shadow and `−1` for a glow, and `β` is `tuning.objectInfluence`. An object at the surface's own tone gives exactly `intensity`, as does omitting `fg`.
@@ -487,9 +487,9 @@ theme.colors({
 
 const glow = theme.resolve().get('surface-glow')!;
 glaze.format(glow.light); // 'oklch(1 0 0 / 0)' — SDR can't lift white
-glow.light.hdr?.exposure; // 0.5489…
+glow.light.hdr?.exposure; // 0.6915…
 glaze.formatHdr(glow.light);
-// → 'color(srgb 1.1813 1.1813 1.1813)', tone 112
+// → 'color(srgb 1.2332 1.2332 1.2332)', lighting tone 112
 glow.dark.hdr; // undefined — the dark surface leaves room below white
 ```
 

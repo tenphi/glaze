@@ -428,8 +428,8 @@ const lit = glaze.palette(
 
 lit.tokens({ modes: { hdr: true } }).lightHdr;
 // → {
-//   'brand-surface-glow': 'color(srgb 1.1813 1.1813 1.1813)',
-//   'surface-glow': 'color(srgb 1.1813 1.1813 1.1813)',
-//   'danger-surface-glow': 'color(srgb 1.1813 1.1813 1.1813)',
+//   'brand-surface-glow': 'color(srgb 1.2332 1.2332 1.2332)',
+//   'surface-glow': 'color(srgb 1.2332 1.2332 1.2332)',
+//   'danger-surface-glow': 'color(srgb 1.2332 1.2332 1.2332)',
 // }
 ```

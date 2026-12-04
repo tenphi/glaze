@@ -30,6 +30,7 @@ import type {
   SchemeColors,
 } from '../glaze-docs';
 import {
+  LIGHTING_EPS,
   okhslToLinearSrgb,
   relativeLuminanceFromLinearRgb,
   toneFromY,
@@ -153,15 +154,14 @@ function linearOf(v: ResolvedColorVariant) {
 }
 
 /**
- * Tone of a color's measured luminance. Shadow and glow steps are measured on
- * this scale, which equals the OKHST tone for neutrals and drifts slightly
- * from it for chromatic fills.
+ * Lighting tone of a color's measured luminance: tone at `LIGHTING_EPS` (a 0.02
+ * flare), the scale shadow and glow steps are measured on.
  */
 function luminanceTone(v: ResolvedColorVariant): number {
-  return toneFromY(relativeLuminanceFromLinearRgb(linearOf(v)));
+  return toneFromY(relativeLuminanceFromLinearRgb(linearOf(v)), LIGHTING_EPS);
 }
 
-/** Luminance tone of `over` composited onto `under`, as the browser paints it. */
+/** Lighting tone of `over` composited onto `under`, as the browser paints it. */
 function compositeTone(
   over: ResolvedColorVariant,
   under: ResolvedColorVariant,
@@ -174,6 +174,7 @@ function compositeTone(
         over.alpha,
       ),
     ),
+    LIGHTING_EPS,
   );
 }
 

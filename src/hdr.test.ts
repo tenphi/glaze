@@ -17,7 +17,14 @@ import {
   sRGBGammaToLinear,
   sRGBLinearToGamma,
 } from './okhsl-color-math';
-import { okhstToOkhsl, toneFromY, variantToOkhsl, yFromTone } from './okhst';
+import {
+  LIGHTING_EPS,
+  REF_EPS,
+  okhstToOkhsl,
+  toneFromY,
+  variantToOkhsl,
+  yFromTone,
+} from './okhst';
 import type {
   ColorMap,
   DtcgColorToken,
@@ -34,7 +41,10 @@ import type {
 
 const SCHEMES = ['light', 'dark', 'lightContrast', 'darkContrast'] as const;
 
-/** Luminance tone the browser paints for an OKHSL color (gamut-clamped). */
+/**
+ * Lighting tone (`LIGHTING_EPS`, the axis steps are measured on) the browser
+ * paints for an OKHSL color (gamut-clamped).
+ */
 function paintedTone(
   c: { h: number; s: number; l: number },
   pastel = false,
@@ -44,7 +54,7 @@ function paintedTone(
     number,
     number,
   ];
-  return toneFromY(relativeLuminanceFromLinearRgb(lin));
+  return toneFromY(relativeLuminanceFromLinearRgb(lin), LIGHTING_EPS);
 }
 
 /** Linear sRGB of an HDR value, the way a consumer rebuilds it. */
@@ -55,10 +65,21 @@ function hdrLinear(hdr: ResolvedHdr): [number, number, number] {
   return [r * m, g * m, b * m];
 }
 
-/** Luminance tone (past 100) of an HDR value. */
-function hdrTone(hdr: ResolvedHdr | undefined): number {
+/**
+ * Lighting tone (past 100) of an HDR value, or its tone at another `eps`
+ * (`REF_EPS` for the reference tone a DTCG `tone` reports).
+ */
+function hdrTone(hdr: ResolvedHdr | undefined, eps = LIGHTING_EPS): number {
   expect(hdr).toBeDefined();
-  return toneFromY(relativeLuminanceFromLinearRgb(hdrLinear(hdr!)));
+  return toneFromY(relativeLuminanceFromLinearRgb(hdrLinear(hdr!)), eps);
+}
+
+/**
+ * Lighting tone of a gray at reference tone `tone` (what a def's `tone` and a
+ * variant's `t` hold): where a glow's step on that surface starts.
+ */
+function lightingTone(tone: number): number {
+  return toneFromY(yFromTone(tone), LIGHTING_EPS);
 }
 
 /** Every SDR field of a variant, for bit-identity checks. */
@@ -270,13 +291,17 @@ describe('HDR glows', () => {
   });
 
   describe('exact steps', () => {
-    it('lands white + 12 at tone 112 and 95 + 12 at tone 107', () => {
+    it('lands white + 12 at tone 112 and tone 95 (lighting 96.005) + 12 at 108.005', () => {
       const r = workedExample({ glowTuning: { headroom: 1 } });
       for (const scheme of ['light', 'lightContrast'] as const) {
         expect(hdrTone(r.get('surface-glow')![scheme].hdr)).toBeCloseTo(112, 9);
       }
+      expect(lightingTone(95)).toBeCloseTo(96.005, 3);
       for (const scheme of SCHEMES) {
-        expect(hdrTone(r.get('near-glow')![scheme].hdr)).toBeCloseTo(107, 9);
+        expect(hdrTone(r.get('near-glow')![scheme].hdr)).toBeCloseTo(
+          lightingTone(95) + 12,
+          9,
+        );
       }
     });
 
@@ -308,10 +333,11 @@ describe('HDR glows', () => {
       });
       theme.colors({
         mid: { tone: 50 },
+        // 60, not 70: past about 66 the 2-stop cap binds on this base.
         'mid-glow': {
           type: 'glow',
           bg: 'mid',
-          intensity: 70,
+          intensity: 60,
           tuning: { reach: 0.6, tint: 0.5 },
         },
       });
@@ -324,7 +350,7 @@ describe('HDR glows', () => {
       expect(glow.hdr!.s).toBeLessThan(glow.s);
       expect(glow.hdr!.t).toBeCloseTo(glow.t, 9);
       const surface = variantToOkhsl(r.get('mid')!.light);
-      expect(hdrTone(glow.hdr) - paintedTone(surface, true)).toBeCloseTo(70, 9);
+      expect(hdrTone(glow.hdr) - paintedTone(surface, true)).toBeCloseTo(60, 9);
     });
 
     it('lands an object-scaled tinted step to 1e-9', () => {
@@ -352,15 +378,17 @@ describe('HDR glows', () => {
 
   describe('trigger', () => {
     it('appears exactly when the target tone passes 100', () => {
+      // Tone 90 is lighting tone 91.99: 8.01 tones below white.
       const bg = { h: 0, s: 0, t: 0.9 };
+      const toWhite = 100 - lightingTone(90);
       const below = glaze.glow({
         bg,
-        intensity: 10 - 1e-6,
+        intensity: toWhite - 1e-6,
         tuning: { headroom: 1 },
       });
       const above = glaze.glow({
         bg,
-        intensity: 10 + 1e-6,
+        intensity: toWhite + 1e-6,
         tuning: { headroom: 1 },
       });
       expect('hdr' in below).toBe(false);
@@ -385,10 +413,10 @@ describe('HDR glows', () => {
         tuning: { headroom: 1 },
       });
       expect(v.alpha).toBe(1);
-      expect(v.hdr!.exposure).toBeCloseTo(0.549, 3);
-      expect(glaze.formatHdr(v)).toBe('color(srgb 1.1813 1.1813 1.1813)');
+      expect(v.hdr!.exposure).toBeCloseTo(0.6915, 4);
+      expect(glaze.formatHdr(v)).toBe('color(srgb 1.2332 1.2332 1.2332)');
       expect(glaze.formatHdr(v, 'srgb-linear')).toBe(
-        'color(srgb-linear 1.4631 1.4631 1.4631)',
+        'color(srgb-linear 1.615 1.615 1.615)',
       );
     });
 
@@ -475,7 +503,7 @@ describe('HDR glows', () => {
     it('returns hdr from glaze.glow() with a global glowTuning headroom', () => {
       glaze.configure({ glowTuning: { headroom: 1 } });
       const v = glaze.glow({ bg: { h: 0, s: 0, t: 0.95 }, intensity: 12 });
-      expect(hdrTone(v.hdr)).toBeCloseTo(107, 9);
+      expect(hdrTone(v.hdr)).toBeCloseTo(lightingTone(95) + 12, 9);
       // A per-call headroom wins over the global one.
       const off = glaze.glow({
         bg: { h: 0, s: 0, t: 0.95 },
@@ -500,7 +528,7 @@ describe('HDR glows', () => {
       resolveCapped();
 
       expect(v.hdr!.exposure).toBeCloseTo(1, 9);
-      expect(hdrTone(v.hdr) - 100).toBeCloseTo(21.98, 2);
+      expect(hdrTone(v.hdr) - 100).toBeCloseTo(17.38, 2);
       expect(glaze.formatHdr(v, 'srgb-linear')).toBe(
         'color(srgb-linear 2 2 2)',
       );
@@ -513,14 +541,14 @@ describe('HDR glows', () => {
         resolveLightingTuning({ headroom: 1 }),
         false,
       );
-      expect(result.hdr!.reached).toBeCloseTo(21.98, 2);
+      expect(result.hdr!.reached).toBeCloseTo(17.38, 2);
 
       // Light only, once across two resolves. Light high contrast is capped
       // the same way, but there the paper is a surface Glaze moved, and the
       // step fits dark high contrast, so that pass pins without a warning.
       expect(warnings('glow "cap-glow"')).toEqual([
         'glaze: glow "cap-glow" cannot reach a 30.0-tone step in light scheme ' +
-          'even with 1 stop of headroom (reached 22.0). Lower the intensity ' +
+          'even with 1 stop of headroom (reached 17.4). Lower the intensity ' +
           'or raise `headroom`.',
       ]);
     });
@@ -548,7 +576,7 @@ describe('HDR glows', () => {
         'darkContrast',
       ]);
       for (const m of logged) {
-        expect(m).toContain('even with 1 stop of headroom (reached 22.0)');
+        expect(m).toContain('even with 1 stop of headroom (reached 17.4)');
       }
     });
 
@@ -565,7 +593,7 @@ describe('HDR glows', () => {
       );
       expect(warnings('glow "max-glow"')[0]).toBe(
         'glaze: glow "max-glow" cannot reach a 60.0-tone step in light scheme ' +
-          'even with 2 stops of headroom (reached 44.3). Lower the intensity; ' +
+          'even with 2 stops of headroom (reached 34.9). Lower the intensity; ' +
           '`headroom` is already at its 2-stop maximum.',
       );
     });
@@ -582,7 +610,7 @@ describe('HDR glows', () => {
           'stops of headroom (reached 0.1). Lower the intensity or raise ' +
           '`headroom`.',
         'glaze: glaze.glow() cannot reach a 40.0-tone step even with 1.23 ' +
-          'stops of headroom (reached 27.2). Lower the intensity or raise ' +
+          'stops of headroom (reached 21.5). Lower the intensity or raise ' +
           '`headroom`.',
       ]);
     });
@@ -616,7 +644,7 @@ describe('HDR glows', () => {
       expect('hdr' in resolveNear('loud-glow', 0).light).toBe(false);
       expect(warnings('glow "loud-glow"')[0]).toBe(
         'glaze: glow "loud-glow" cannot reach a 12.0-tone step in light scheme ' +
-          '(reached 5.0 at full strength). Lower the intensity, move the ' +
+          '(reached 4.0 at full strength). Lower the intensity, move the ' +
           'surface away from white, or raise a tuned-down `reach`.',
       );
     });
@@ -624,14 +652,22 @@ describe('HDR glows', () => {
 
   it('exposure goes to 0⁺ as the target goes to 100⁺', () => {
     const bg = { h: 0, s: 0, t: 0.9 };
+    const toWhite = 100 - lightingTone(90);
     let previous = Infinity;
     let last: ResolvedColorVariant | undefined;
     for (const delta of [1, 1e-1, 1e-2, 1e-4, 1e-6, 1e-8]) {
-      last = glaze.glow({ bg, intensity: 10 + delta, tuning: { headroom: 1 } });
+      last = glaze.glow({
+        bg,
+        intensity: toWhite + delta,
+        tuning: { headroom: 1 },
+      });
       const exposure = last.hdr!.exposure;
       expect(exposure).toBeGreaterThan(0);
       expect(exposure).toBeLessThan(previous);
-      expect(exposure).toBeCloseTo(Math.log2(yFromTone(100 + delta)), 9);
+      expect(exposure).toBeCloseTo(
+        Math.log2(yFromTone(100 + delta, LIGHTING_EPS)),
+        9,
+      );
       previous = exposure;
     }
     expect(previous).toBeLessThan(1e-9);
@@ -642,19 +678,21 @@ describe('HDR glows', () => {
   });
 
   it('jumps to the exact step past white when reach is below 1', () => {
-    // The pigment sits 37% of the way to white (tone 93.7), so SDR pins there,
-    // short. Past 100 the HDR value lands the whole step, not just the part
-    // past white, so it starts at white rather than at the pigment.
+    // The pigment sits 37% of the way to white in reference tone (93.7), so
+    // SDR pins there, short. Past 100 the HDR value lands the whole step, not
+    // just the part past white, so it starts at white rather than at the
+    // pigment. Tone 90 is lighting tone 91.99, 8.01 tones below white.
     const bg = { h: 0, s: 0, t: 0.9 };
     const tuning = { reach: 0.37, headroom: 1 };
-    const below = glaze.glow({ bg, intensity: 10 - 1e-4, tuning });
-    const above = glaze.glow({ bg, intensity: 10 + 1e-4, tuning });
+    const toWhite = 100 - lightingTone(90);
+    const below = glaze.glow({ bg, intensity: toWhite - 1e-4, tuning });
+    const above = glaze.glow({ bg, intensity: toWhite + 1e-4, tuning });
 
     expect(sdrOf(above)).toEqual(sdrOf(below));
-    expect(paintedTone(variantToOkhsl(below))).toBeCloseTo(93.7, 9);
+    expect(below.t).toBeCloseTo(0.937, 9);
     expect('hdr' in below).toBe(false);
-    expect(warnings('glaze.glow() cannot reach a 10.0-tone step')).toEqual([
-      'glaze: glaze.glow() cannot reach a 10.0-tone step (reached 3.7 at ' +
+    expect(warnings('glaze.glow() cannot reach a 8.0-tone step')).toEqual([
+      'glaze: glaze.glow() cannot reach a 8.0-tone step (reached 3.0 at ' +
         'full strength). Lower the intensity, move the surface away from ' +
         'white, or raise a tuned-down `reach`.',
     ]);
@@ -662,7 +700,7 @@ describe('HDR glows', () => {
     expect(above.hdr!.t).toBeCloseTo(0.937, 9);
     expect(hdrTone(above.hdr)).toBeCloseTo(100 + 1e-4, 9);
     expect(above.hdr!.exposure).toBeCloseTo(
-      Math.log2(yFromTone(100 + 1e-4) / yFromTone(93.7)),
+      Math.log2(yFromTone(100 + 1e-4, LIGHTING_EPS) / yFromTone(93.7)),
       9,
     );
     expect(above.hdr!.exposure).toBeGreaterThan(0.29);
@@ -681,18 +719,21 @@ describe('HDR glows', () => {
         'big-glow': { type: 'glow', bg: 'paper', intensity: [12, 40] },
       });
       const r = theme.resolve();
+      // The paper's glows start at its lighting tone, 93.6.
+      const paper = lightingTone(92);
       const pair = r.get('pair-glow')!;
       expect('hdr' in pair.light).toBe(false);
-      expect(hdrTone(pair.lightContrast.hdr)).toBeCloseTo(106, 9);
+      expect(hdrTone(pair.lightContrast.hdr)).toBeCloseTo(paper + 14, 9);
       expect('hdr' in pair.dark).toBe(false);
       expect('hdr' in pair.darkContrast).toBe(false);
 
       const big = r.get('big-glow')!;
-      expect(hdrTone(big.light.hdr)).toBeCloseTo(104, 9);
+      expect(hdrTone(big.light.hdr)).toBeCloseTo(paper + 12, 9);
       expect(big.lightContrast.hdr!.exposure).toBeCloseTo(1, 9);
     });
 
     it('interpolates intensity per pass under a manual contrastLevel', () => {
+      const paper = lightingTone(92);
       let hdrLevels = 0;
       for (const level of [0, 25, 50, 75, 100]) {
         const theme = glaze(0, 0, {
@@ -710,14 +751,14 @@ describe('HDR glows', () => {
           [6, 14],
           contrastFraction({ contrastLevel: level })!,
         );
-        if (92 + intensity > 100) {
+        if (paper + intensity > 100) {
           hdrLevels++;
-          expect(hdrTone(glow.light.hdr)).toBeCloseTo(92 + intensity, 9);
+          expect(hdrTone(glow.light.hdr)).toBeCloseTo(paper + intensity, 9);
         } else {
           expect('hdr' in glow.light).toBe(false);
         }
         // The HC tier is the 'auto' one at every level.
-        expect(hdrTone(glow.lightContrast.hdr)).toBeCloseTo(106, 9);
+        expect(hdrTone(glow.lightContrast.hdr)).toBeCloseTo(paper + 14, 9);
       }
       expect(hdrLevels).toBeGreaterThanOrEqual(2);
     });
@@ -1111,24 +1152,24 @@ describe('HDR glows', () => {
       const surface = r.get('surface-glow')!;
       for (const scheme of ['light', 'lightContrast'] as const) {
         expect(glaze.format(surface[scheme])).toBe('oklch(1 0 0 / 0)');
-        expect(surface[scheme].hdr!.exposure).toBeCloseTo(0.549, 3);
+        expect(surface[scheme].hdr!.exposure).toBeCloseTo(0.6915, 4);
         expect(glaze.formatHdr(surface[scheme])).toBe(
-          'color(srgb 1.1813 1.1813 1.1813)',
+          'color(srgb 1.2332 1.2332 1.2332)',
         );
       }
-      expect(glaze.format(surface.dark)).toBe('oklch(1 0 0 / 0.1237)');
-      expect(glaze.format(surface.darkContrast)).toBe('oklch(1 0 0 / 0.1603)');
+      expect(glaze.format(surface.dark)).toBe('oklch(1 0 0 / 0.0979)');
+      expect(glaze.format(surface.darkContrast)).toBe('oklch(1 0 0 / 0.1124)');
       expect(glaze.formatHdr(surface.dark)).toBeUndefined();
       expect(glaze.formatHdr(surface.darkContrast)).toBeUndefined();
 
       for (const scheme of SCHEMES) {
         const near = r.get('near-glow')![scheme];
         expect(glaze.format(near)).toBe('oklch(1 0 0)');
-        expect(near.hdr!.exposure).toBeCloseTo(0.3212, 4);
-        expect(glaze.formatHdr(near)).toBe('color(srgb 1.1026 1.1026 1.1026)');
+        expect(near.hdr!.exposure).toBeCloseTo(0.4619, 4);
+        expect(glaze.formatHdr(near)).toBe('color(srgb 1.1505 1.1505 1.1505)');
 
         const inverse = r.get('inverse-glow')![scheme];
-        expect(glaze.format(inverse)).toBe('oklch(1 0 0 / 0.1155)');
+        expect(glaze.format(inverse)).toBe('oklch(1 0 0 / 0.0963)');
         expect(glaze.formatHdr(inverse)).toBeUndefined();
       }
     });
@@ -1198,8 +1239,8 @@ const HDR_GLOWS = ['surface-glow', 'near-glow', 'ink-glow', 'paper-glow'];
 
 const HDR_MODES = { modes: { dark: true, highContrast: true, hdr: true } };
 
-const WHITE_12 = 'color(srgb 1.1813 1.1813 1.1813)';
-const NEAR_12 = 'color(srgb 1.1026 1.1026 1.1026)';
+const WHITE_12 = 'color(srgb 1.2332 1.2332 1.2332)';
+const NEAR_12 = 'color(srgb 1.1505 1.1505 1.1505)';
 
 const DARK = '@media(prefers-color-scheme: dark)';
 const HC = '@media(prefers-contrast: more)';
@@ -1285,10 +1326,10 @@ describe('HDR exporters', () => {
       expect(tokens['#surface-glow']).toEqual({
         '': 'oklch(1 0 0 / 0)',
         [HDR]: WHITE_12,
-        [DARK]: 'oklch(1 0 0 / 0.1237)',
+        [DARK]: 'oklch(1 0 0 / 0.0979)',
         [HC]: 'oklch(1 0 0 / 0)',
         [`${HC} & ${HDR}`]: WHITE_12,
-        [`${DARK} & ${HC}`]: 'oklch(1 0 0 / 0.1603)',
+        [`${DARK} & ${HC}`]: 'oklch(1 0 0 / 0.1124)',
       });
       expect(Object.keys(tokens['#surface-glow'])).toEqual([
         '',
@@ -1339,14 +1380,14 @@ describe('HDR exporters', () => {
       });
       expect(
         theme.tasty({ modes: { dark: false, hdr: true } })['#ink-glow'],
-      ).toEqual({ '': 'oklch(1 0 0 / 0.1191)' });
+      ).toEqual({ '': 'oklch(1 0 0 / 0.0925)' });
       const paper = theme.resolve().get('paper-glow')!.lightContrast;
       expect(
         theme.tasty({ modes: { dark: false, highContrast: true, hdr: true } })[
           '#paper-glow'
         ],
       ).toEqual({
-        '': 'oklch(1 0 0 / 0.7815)',
+        '': 'oklch(1 0 0 / 0.9855)',
         [HC]: glaze.format(paper),
         [`${HC} & ${HDR}`]: glaze.formatHdr(paper),
       });
@@ -1454,10 +1495,10 @@ describe('HDR exporters', () => {
       expect(json['surface-glow']).toEqual({
         light: 'oklch(1 0 0 / 0)',
         lightHdr: WHITE_12,
-        dark: 'oklch(1 0 0 / 0.1237)',
+        dark: 'oklch(1 0 0 / 0.0979)',
         lightContrast: 'oklch(1 0 0 / 0)',
         lightContrastHdr: WHITE_12,
-        darkContrast: 'oklch(1 0 0 / 0.1603)',
+        darkContrast: 'oklch(1 0 0 / 0.1124)',
       });
       expect(Object.keys(json['near-glow'])).toEqual([
         'light',
@@ -1522,7 +1563,7 @@ describe('HDR exporters', () => {
         }
       }
       expect(tokens.darkHdr).toEqual({
-        'surface-glow': 'oklch(1 0 0 / 0.1237)',
+        'surface-glow': 'oklch(1 0 0 / 0.0979)',
         'near-glow': NEAR_12,
         'ink-glow': glaze.formatHdr(resolved.get('ink-glow')!.dark),
         'paper-glow': glaze.format(resolved.get('paper-glow')!.dark),
@@ -1588,8 +1629,8 @@ describe('HDR exporters', () => {
         [
           decl('surface-glow', WHITE_12),
           decl('near-glow', NEAR_12),
-          decl('ink-glow', 'oklch(1 0 0 / 0.1191)'),
-          decl('paper-glow', 'oklch(1 0 0 / 0.7815)'),
+          decl('ink-glow', 'oklch(1 0 0 / 0.0925)'),
+          decl('paper-glow', 'oklch(1 0 0 / 0.9855)'),
         ].join('\n'),
       );
     });
@@ -1607,9 +1648,9 @@ describe('HDR exporters', () => {
       const near = `--near-glow-color: ${NEAR_12};`;
       expect(theme.css({ hdr: true }).hdr).toEqual({
         light: `--surface-glow-color: ${WHITE_12};\n${near}`,
-        dark: `--surface-glow-color: oklch(1 0 0 / 0.1237);\n${near}`,
+        dark: `--surface-glow-color: oklch(1 0 0 / 0.0979);\n${near}`,
         lightContrast: `--surface-glow-color: ${WHITE_12};\n${near}`,
-        darkContrast: `--surface-glow-color: oklch(1 0 0 / 0.1603);\n${near}`,
+        darkContrast: `--surface-glow-color: oklch(1 0 0 / 0.1124);\n${near}`,
       });
     });
 
@@ -1701,7 +1742,7 @@ describe('HDR exporters', () => {
       expect(css).toContain(`.hdr {\n  --color-surface-glow: ${WHITE_12};`);
       expect(css).toContain(
         '@media (prefers-color-scheme: dark) {\n  .hdr {\n' +
-          '    --color-surface-glow: oklch(1 0 0 / 0.1237);',
+          '    --color-surface-glow: oklch(1 0 0 / 0.0979);',
       );
       expect(css).not.toContain('dynamic-range');
       expect(css).not.toContain('high-contrast');
@@ -1751,19 +1792,21 @@ describe('HDR exporters', () => {
 
     it('writes exposure, tone, the sRGB base and the extended value', () => {
       const doc = exportTheme().dtcg(HDR_MODES);
+      // `tone` is the reference tone `t` uses: white + 12 lighting tones (112)
+      // is reference tone 115.1424.
       expect(doc.light['surface-glow'].$extensions![EXT].hdr).toEqual({
-        exposure: 0.548987,
-        tone: 112,
+        exposure: 0.691503,
+        tone: 115.1424,
         base: { colorSpace: 'srgb', components: [1, 1, 1], hex: '#ffffff' },
         value: {
           colorSpace: 'srgb',
-          components: [1.181265, 1.181265, 1.181265],
+          components: [1.233211, 1.233211, 1.233211],
         },
       });
       const near = doc.dark!['near-glow'].$extensions![EXT].hdr;
-      expect(near.exposure).toBeCloseTo(0.3212, 4);
-      expect(near.tone).toBe(107);
-      expect(near.value.components).toEqual([1.102565, 1.102565, 1.102565]);
+      expect(near.exposure).toBeCloseTo(0.4619, 4);
+      expect(near.tone).toBe(110.0837);
+      expect(near.value.components).toEqual([1.150541, 1.150541, 1.150541]);
       // The components are the numbers of the CSS string.
       expect(formatSrgb(near.value.components)).toBe(NEAR_12);
 
@@ -1798,7 +1841,8 @@ describe('HDR exporters', () => {
         );
       });
       expect(hdr.tone).toBeGreaterThan(100);
-      expect(hdr.tone).toBeCloseTo(hdrTone(v.hdr), 3);
+      // The reference tone `t` uses, not the lighting tone the step is on.
+      expect(hdr.tone).toBeCloseTo(hdrTone(v.hdr, REF_EPS), 3);
     });
 
     it('can land a capped saturated base below tone 100', () => {
@@ -1830,7 +1874,7 @@ describe('HDR exporters', () => {
       const base = doc.sets.base.sources[0] as DtcgDocument;
       const ctx = (name: string) =>
         doc.modifiers.scheme.contexts[name][0] as DtcgDocument;
-      expect(base['surface-glow'].$extensions![EXT].hdr.tone).toBe(112);
+      expect(base['surface-glow'].$extensions![EXT].hdr.tone).toBe(115.1424);
       expect(ctx('dark')['surface-glow'].$extensions).toBeUndefined();
       expect(ctx('dark')['ink-glow'].$extensions).toBeDefined();
       expect(ctx('lightContrast')['paper-glow'].$extensions).toBeDefined();
@@ -1879,7 +1923,7 @@ describe('HDR exporters', () => {
       );
       expect(css.hdr!.light).toContain(`\n--surface-glow-color: ${WHITE_12};`);
       expect(css.hdr!.dark).toContain(
-        '--brand-surface-glow-color: oklch(1 0 0 / 0.1237);',
+        '--brand-surface-glow-color: oklch(1 0 0 / 0.0979);',
       );
       expect(css.hdr!.dark).toMatch(
         /\n--accent-surface-glow-color: oklch\(1 0 0 \/ [\d.]+\);/,
