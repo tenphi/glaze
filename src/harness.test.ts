@@ -2,15 +2,18 @@
  * The agent tools in harness/: their measurements must agree with the
  * solver, so a ✗ from `glaze:inspect` means what a Glaze warning means.
  */
+import { execFileSync } from 'node:child_process';
 import {
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import pkg from '../package.json';
 import * as g from './index';
 import * as measure from '../harness/dev.harnesspm/scripts/measure.mjs';
@@ -522,6 +525,41 @@ describe('glaze:audit', () => {
       ]);
     } finally {
       rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('harness manifest', () => {
+  const HARNESS = fileURLToPath(new URL('../harness/', import.meta.url));
+  const plugin = JSON.parse(
+    readFileSync(join(HARNESS, 'plugin.json'), 'utf8'),
+  ) as {
+    name: string;
+    extensions: {
+      'dev.harnesspm': {
+        scripts: Record<
+          string,
+          { file: string; description?: string; usage?: string }
+        >;
+      };
+    };
+  };
+
+  it('gives every tool a usage, the line its --help prints', () => {
+    // `harnesspm help <tool>` prints the manifest's usage without running the
+    // script, so it must say what the script's own --help says.
+    const scripts = Object.entries(plugin.extensions['dev.harnesspm'].scripts);
+    expect(scripts.length).toBeGreaterThan(0);
+    for (const [name, script] of scripts) {
+      if (script.description === undefined) continue;
+      const help = execFileSync(
+        process.execPath,
+        [join(HARNESS, script.file), '--help'],
+        { encoding: 'utf8' },
+      );
+      expect(help.split('\n')[0]).toBe(
+        `Usage: npx -y @harnesspm/cli run ${plugin.name}:${name} ${script.usage}`,
+      );
     }
   });
 });

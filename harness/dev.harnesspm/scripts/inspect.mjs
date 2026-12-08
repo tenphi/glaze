@@ -25,9 +25,9 @@ import {
   themesFromSnapshot,
 } from './measure.mjs';
 
-const USAGE = `Usage: npx -y @harnesspm/cli run glaze:inspect <theme> [--color <part>] [--theme <name>] [--format <format>] [--json]
+const USAGE = `Usage: npx -y @harnesspm/cli run glaze:inspect <theme file, module or inline JSON> [--color <part>[,...]] [--theme <name>[,...]] [--format ${FORMATS.join('|')}] [--json]
 
-<theme> is one of:
+The theme is one of:
   a JSON file with a theme.export() or palette.export() snapshot
   inline JSON, such as '{"hue":250,"saturation":20,"colors":{...}}'
   a JS or TS module, optionally with #exportName. Without a name: its default

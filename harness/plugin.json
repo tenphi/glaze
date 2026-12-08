@@ -12,21 +12,28 @@
         "inspect": {
           "file": "./dev.harnesspm/scripts/inspect.mjs",
           "description": "Resolve a theme or palette in light, dark and high contrast, and check every contrast floor (filter with --color, --theme)",
+          "usage": "<theme file, module or inline JSON> [--color <part>[,...]] [--theme <name>[,...]] [--format hex|okhsl|okhst|rgb|hsl|oklch] [--json]",
+          "answers": [1],
           "allow": true
         },
         "color": {
           "file": "./dev.harnesspm/scripts/color.mjs",
           "description": "Resolve one color without a theme: its values and tone in light, dark and high contrast, and its contrast on a --base (over a --backdrop when the base is translucent)",
+          "usage": "<color or inline JSON> [--base <color>] [--backdrop <color>] [--contrast <floor, such as AA, 4.5 or apca:content>] [--format hex|okhsl|okhst|rgb|hsl|oklch] [--json]",
+          "answers": [1],
           "allow": true
         },
         "contrast": {
           "file": "./dev.harnesspm/scripts/contrast.mjs",
           "description": "Measure the WCAG and APCA contrast of a text color on a background",
+          "usage": "<text color> <background color> [--json]",
           "allow": true
         },
         "audit": {
           "file": "./dev.harnesspm/scripts/audit.mjs",
           "description": "Find color math written by hand (luminance, WCAG ratios, sRGB gamma, compositing, hex, color regexes) in files or folders, and name the Glaze API that replaces each",
+          "usage": "[<file or folder>...] [--json]",
+          "answers": [1],
           "allow": true
         }
       }
