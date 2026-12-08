@@ -1,5 +1,11 @@
 # @tenphi/glaze
 
+## 3.4.1
+
+### Patch Changes
+
+- [#136](https://github.com/tenphi/glaze/pull/136) [`f346ea2`](https://github.com/tenphi/glaze/commit/f346ea2f5910be439749bd341885f62b4804e9c6) Thanks [@tenphi](https://github.com/tenphi)! - The harness tools declare their usage, so `harnesspm help glaze:<tool>` shows their arguments and options without running them. `glaze:inspect`, `glaze:color` and `glaze:audit` declare exit 1 as an answer (a missed floor, or color math found), not a failure. Each tool's `--help` now names its accepted formats and inputs on the first line.
+
 ## 3.4.0
 
 ### Minor Changes
