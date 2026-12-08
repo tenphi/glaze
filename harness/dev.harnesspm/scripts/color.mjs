@@ -14,9 +14,9 @@ import {
 } from './cli.mjs';
 import { FORMATS, SCHEMES, inspectColor } from './measure.mjs';
 
-const USAGE = `Usage: npx -y @harnesspm/cli run glaze:color <color> [--base <color>] [--backdrop <color>] [--contrast <floor>] [--format <format>] [--json]
+const USAGE = `Usage: npx -y @harnesspm/cli run glaze:color <color or inline JSON> [--base <color>] [--backdrop <color>] [--contrast <floor, such as AA, 4.5 or apca:content>] [--format ${FORMATS.join('|')}] [--json]
 
-<color> is anything glaze.color() takes:
+The color is anything glaze.color() takes:
   a value: hex, rgb(), hsl(), okhsl(), okhst() or oklch()
   inline JSON: a value with overrides, such as '{"from":"#2563eb","tone":40}',
   or a structured color, such as '{"hue":250,"saturation":80,"tone":45}'
