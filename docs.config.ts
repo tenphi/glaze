@@ -68,6 +68,7 @@ export default defineDocsConfig({
           '/reference/output',
           '/reference/configuration',
           '/reference/utilities',
+          '/reference/cli',
         ],
       },
     ],
