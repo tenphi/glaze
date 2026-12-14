@@ -383,7 +383,7 @@ describe('harness tools', () => {
       default: './dist/measure.mjs',
     });
     // The package's only bin, so `npx @tenphi/glaze` runs it.
-    expect(pkg.bin).toEqual({ glaze: './dist/cli.mjs' });
+    expect(pkg.bin).toEqual({ glaze: 'dist/cli.mjs' });
     expect(Object.keys(measure).sort()).toEqual([
       'FORMATS',
       'SCHEMES',
