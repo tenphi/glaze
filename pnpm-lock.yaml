@@ -18,8 +18,8 @@ importers:
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.0.0(jiti@2.7.0))
       '@harnesspm/cli':
-        specifier: ^0.18.2
-        version: 0.18.2
+        specifier: ^0.24.0
+        version: 0.24.0
       '@mdx-js/mdx':
         specifier: ^3.1.1
         version: 3.1.1
@@ -791,8 +791,8 @@ packages:
     resolution: {integrity: sha512-GmzA9ckNokPypTg10pgpeHNQe7ph+iIKKmhKu3Ob9ANkswreCx7R3cKmY781K8QK3AqVL3xVh9A42JvIAbkkSA==}
     engines: {node: ^20.17.0 || >=22.9.0}
 
-  '@harnesspm/cli@0.18.2':
-    resolution: {integrity: sha512-w+7a5hPDvhSguVgfdUBjk/GO3m6yJg3Hn8QmfrleNMa6yWdAg3HAf9jZcIQL22QTUuviluYRdMIj8xQMs07I3w==}
+  '@harnesspm/cli@0.24.0':
+    resolution: {integrity: sha512-9ZbOKkTsXekCzg+ADBU2SbcYh394PU881sJ0QTVlKZ9MW915mQVhrp/NJL1M71wX54nrVJcCBRf8IejvCADzEg==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -4829,7 +4829,7 @@ snapshots:
 
   '@gar/promise-retry@1.0.3': {}
 
-  '@harnesspm/cli@0.18.2':
+  '@harnesspm/cli@0.24.0':
     dependencies:
       yaml: 2.9.1
 

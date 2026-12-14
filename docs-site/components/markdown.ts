@@ -32,11 +32,11 @@ import type {
 import {
   inspectColor,
   inspectTheme,
-} from '../../harness/dev.harnesspm/scripts/measure.mjs';
+} from '../../src/measure.ts';
 import type {
   ColorScheme,
   ContrastPair,
-} from '../../harness/dev.harnesspm/scripts/measure.mjs';
+} from '../../src/measure.ts';
 import {
   SCHEMES,
   apcaLc,

@@ -30,6 +30,11 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # The tests run the command line in-process. Run the built bin as npm
+      # links it, through its #! line, so a broken build of it fails here.
+      - name: Smoke-test the glaze bin
+        run: ./dist/cli.mjs --help && ./dist/cli.mjs contrast '#333' '#fff'
+
       - name: Lint
         run: pnpm lint
 

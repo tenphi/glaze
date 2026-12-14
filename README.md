@@ -173,6 +173,30 @@ Markdown in `harness/docs/`:
   [full OKHST specification](https://github.com/tenphi/okhst) for its math.
 - [`AGENTS.md`](https://github.com/tenphi/glaze/blob/main/AGENTS.md) — source-tree orientation for contributors.
 
+## Command line
+
+The package has a `glaze` command that checks themes and colors, for people and CI:
+
+```bash
+npx @tenphi/glaze inspect src/theme.ts            # every color in all four schemes, every contrast floor
+npx @tenphi/glaze color '#2563eb' --base '#fff' --contrast AA
+npx @tenphi/glaze contrast '#333' '#fff'          # WCAG and APCA of a pair
+npx @tenphi/glaze audit src                       # color math written by hand
+```
+
+Always run it by the full package name: `npx glaze` outside a project with Glaze
+installs an unrelated package. In a project with Glaze installed, package scripts
+can call `glaze` directly.
+
+It exits with 1 when it finds something (a missed contrast floor, color math
+written by hand) and 2 on bad input, so it can gate CI:
+
+```yaml
+- run: npx @tenphi/glaze inspect src/theme.ts
+```
+
+See the [command line](https://glaze.tenphi.me/reference/cli) reference.
+
 ## Coding agents
 
 The package ships a harness for coding agents such as Claude Code and Codex,
@@ -184,11 +208,12 @@ a project that depends on Glaze gets it on install:
   `harness/docs/llms.txt`: examples as code, with tables of what they resolve
   to in all four schemes;
 - the `glaze-theme` skill, for creating and changing themes and palettes;
-- four tools: `glaze:inspect` resolves a theme or palette in all four schemes and
-  checks every contrast floor (`--color` and `--theme` narrow a large palette),
-  `glaze:color` resolves one color and its contrast on a base without a theme
-  file, `glaze:contrast` measures two colors, and `glaze:audit` finds color math
-  written by hand and names the Glaze API that replaces it.
+- four tools, which run the `glaze` command: `glaze:inspect` resolves a theme
+  or palette in all four schemes and checks every contrast floor (`--color` and
+  `--theme` narrow a large palette), `glaze:color` resolves one color and its
+  contrast on a base without a theme file, `glaze:contrast` measures two colors,
+  and `glaze:audit` finds color math written by hand and names the Glaze API
+  that replaces it.
 
 The tools measure with `@tenphi/glaze/harness/measure`, a public module you can
 build your own tools on. See the
@@ -202,7 +227,8 @@ npx -y @harnesspm/cli run glaze:inspect src/theme.ts
 ```
 
 The tools run only in projects that trust the package:
-`"trust": { "@tenphi/glaze": true }` in `harnesspm.json`.
+`"trust": { "@tenphi/glaze": true }` in `harnesspm.json`. They need harnesspm
+0.24.0 or later, which runs a package's own bin.
 
 ## License
 

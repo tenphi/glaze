@@ -1,6 +1,6 @@
 ---
 title: Utilities
-description: glaze.format and glaze.formatHdr, standalone glaze.shadow and glaze.glow, the color math, tone, contrast-solver, role, and guard functions Glaze exports for custom pipelines, and the measuring module behind the agent tools.
+description: glaze.format and glaze.formatHdr, standalone glaze.shadow and glaze.glow, the color math, tone, contrast-solver, role, and guard functions Glaze exports for custom pipelines, and the measuring module behind the glaze command line and the agent tools.
 ---
 
 Most code only needs `glaze()` and its output methods. The functions on this page are for formatting single values, computing an overlay outside a theme, and building your own pipeline on Glaze's math. Everything here is exported from `'@tenphi/glaze'`, except the [measuring module](#measuring-module), which has its own subpath.
@@ -700,7 +700,7 @@ The `splitHue` planning types `HuePlan`, `HueDeclaration`, and `ChannelCtx` are 
 
 ## Measuring module
 
-`@tenphi/glaze/harness/measure` is the module the agent tools of Glaze's harness measure with: `glaze:inspect`, `glaze:color` and `glaze:contrast`. Import it to build your own tool on top, such as a token lookup for a design system's palette. It is ESM only, ships its types, and follows semver like the rest of the API.
+`@tenphi/glaze/harness/measure` is the module the [`glaze` command line](./cli.md) measures with: `glaze inspect`, `glaze color` and `glaze contrast`, and the agent tools `glaze:inspect`, `glaze:color` and `glaze:contrast` that run them (`glaze audit` and `glaze:audit` read source files and don't use it). Import it to build your own tool on top, such as a token lookup for a design system's palette. It is ESM only, ships its types, and follows semver like the rest of the API.
 
 Every function that resolves or measures takes the Glaze module first. Pass the instance your themes come from: Glaze's config lives in that instance.
 
