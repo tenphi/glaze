@@ -38,6 +38,13 @@ export default tseslint.config(
     },
   },
   {
+    // The `glaze` command line prints its results.
+    files: ['src/cli/**/*.ts'],
+    rules: {
+      'no-console': 'off',
+    },
+  },
+  {
     ignores: ['dist/**', 'node_modules/**'],
   },
 );

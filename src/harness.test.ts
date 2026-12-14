@@ -1,8 +1,8 @@
 /**
- * The agent tools in harness/: their measurements must agree with the
- * solver, so a ✗ from `glaze:inspect` means what a Glaze warning means.
+ * The agent tools in harness/, which run the `glaze` command line: their
+ * measurements must agree with the solver, so a ✗ from `glaze:inspect` means
+ * what a Glaze warning means.
  */
-import { execFileSync } from 'node:child_process';
 import {
   mkdirSync,
   mkdtempSync,
@@ -16,7 +16,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pkg from '../package.json';
 import * as g from './index';
-import * as measure from '../harness/dev.harnesspm/scripts/measure.mjs';
+import * as measure from './measure';
 import {
   filterThemes,
   inspectColor,
@@ -25,19 +25,20 @@ import {
   missesOf,
   roleOf,
   themesFromSnapshot,
-} from '../harness/dev.harnesspm/scripts/measure.mjs';
+} from './measure';
 import {
   AUDIT_RULES,
   auditPaths,
   auditText,
   filesUnder,
-} from '../harness/dev.harnesspm/scripts/audit-rules.mjs';
+} from './cli/audit-rules';
+import { main } from './cli/main';
 import {
   listOf,
   parseColorArg,
   parseContrast,
   resolveModule,
-} from '../harness/dev.harnesspm/scripts/cli.mjs';
+} from './cli/shared';
 
 const { glaze } = g;
 
@@ -375,13 +376,14 @@ describe('harness tools', () => {
     }
   });
 
-  it('exports the measuring module, with its types', () => {
-    // The declarations sit next to the module, so TypeScript reads them here
-    // too: a function used in these tests must be declared.
+  it('exports the measuring module, with its types, and the glaze bin', () => {
+    // tsdown builds both from src/ (tsdown.config.ts), with generated types.
     expect(pkg.exports['./harness/measure']).toEqual({
-      types: './harness/dev.harnesspm/scripts/measure.d.mts',
-      default: './harness/dev.harnesspm/scripts/measure.mjs',
+      types: './dist/measure.d.mts',
+      default: './dist/measure.mjs',
     });
+    // The package's only bin, so `npx @tenphi/glaze` runs it.
+    expect(pkg.bin).toEqual({ glaze: './dist/cli.mjs' });
     expect(Object.keys(measure).sort()).toEqual([
       'FORMATS',
       'SCHEMES',
@@ -539,26 +541,43 @@ describe('harness manifest', () => {
       'dev.harnesspm': {
         scripts: Record<
           string,
-          { file: string; description?: string; usage?: string }
+          {
+            bin: string;
+            args: string[];
+            description?: string;
+            usage?: string;
+          }
         >;
       };
     };
   };
 
-  it('gives every tool a usage, the line its --help prints', () => {
+  it('runs every tool as a glaze command, with the usage its --help prints', async () => {
     // `harnesspm help <tool>` prints the manifest's usage without running the
-    // script, so it must say what the script's own --help says.
+    // command, so it must say what the command's own --help says.
     const scripts = Object.entries(plugin.extensions['dev.harnesspm'].scripts);
-    expect(scripts.length).toBeGreaterThan(0);
+    expect(scripts.map(([name]) => name)).toEqual([
+      'inspect',
+      'color',
+      'contrast',
+      'audit',
+    ]);
     for (const [name, script] of scripts) {
-      if (script.description === undefined) continue;
-      const help = execFileSync(
-        process.execPath,
-        [join(HARNESS, script.file), '--help'],
-        { encoding: 'utf8' },
-      );
-      expect(help.split('\n')[0]).toBe(
-        `Usage: npx -y @harnesspm/cli run ${plugin.name}:${name} ${script.usage}`,
+      expect(script.bin).toBe('glaze');
+      expect(script.args).toEqual([name]);
+      const lines: string[] = [];
+      const log = vi
+        .spyOn(console, 'log')
+        .mockImplementation((...args: unknown[]) => {
+          lines.push(args.join(' '));
+        });
+      try {
+        expect(await main([name, '--help'])).toBe(0);
+      } finally {
+        log.mockRestore();
+      }
+      expect(lines.join('\n').split('\n')[0]).toBe(
+        `Usage: glaze ${name} ${script.usage}`,
       );
     }
   });

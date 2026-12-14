@@ -1,13 +1,15 @@
 /**
- * What `glaze:audit` looks for: hand-written color math that a Glaze API
- * replaces, found line by line in source files. Pure functions, so the tests
- * run them on text; `audit.mjs` is the command line around them.
+ * What `glaze audit` (the `glaze:audit` agent tool) looks for: hand-written
+ * color math that a Glaze API replaces, found line by line in source files.
+ * Pure functions, so the tests run them on text; `audit.ts` is the command
+ * around them.
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import { GlazeError } from '../errors';
 
 /** Source files the audit reads. */
-export const EXTENSIONS = new Set([
+export const EXTENSIONS: ReadonlySet<string> = new Set([
   '.js',
   '.jsx',
   '.mjs',
@@ -22,7 +24,7 @@ export const EXTENSIONS = new Set([
 ]);
 
 /** Folders the audit never enters: dependencies, builds, caches. */
-export const SKIPPED_DIRS = new Set([
+export const SKIPPED_DIRS: ReadonlySet<string> = new Set([
   'node_modules',
   '.git',
   'dist',
@@ -42,7 +44,7 @@ const PAIRING =
   "glaze.color({ from, base, contrast: 'AA' }) to keep one color readable on another";
 
 /** A number literal, not part of a longer one (`0.2126`, `.2126`, `12.92`). */
-const constant = (literal) => {
+const constant = (literal: string): RegExp => {
   const body = literal.startsWith('.')
     ? `0?${literal.replace('.', '\\.')}`
     : literal.replace('.', '\\.');
@@ -50,18 +52,40 @@ const constant = (literal) => {
 };
 
 /** An integer literal that multiplies something: `299 *` or `* 299`. */
-const factor = (integer) =>
+const factor = (integer: string): RegExp =>
   new RegExp(
     `(?<![\\w.#])${integer}(?![\\w.])\\s*\\*|\\*\\s*${integer}(?![\\w.])`,
     'g',
   );
 
 /**
- * Each rule: what it finds, what replaces it, and how it matches a line.
- * `constants` rules flag a file only when it holds at least two different
- * constants of the rule, so a lone `0.114` elsewhere is not a finding.
+ * One rule: what it finds, what replaces it, and how it matches a line:
+ * one `pattern`, or `constants`, which flag a file only when it holds at
+ * least two different ones, so a lone `0.114` elsewhere is not a finding.
  */
-export const AUDIT_RULES = [
+export interface AuditRule {
+  id: string;
+  finds: string;
+  use: string;
+  pattern?: RegExp;
+  constants?: RegExp[];
+}
+
+/** A match in one file's text: 1-based line and column. */
+export interface AuditMatch {
+  line: number;
+  column: number;
+  rule: string;
+  match: string;
+}
+
+/** A match in a file. */
+export interface AuditFinding extends AuditMatch {
+  file: string;
+}
+
+/** Every rule, in the order the findings name them. */
+export const AUDIT_RULES: readonly AuditRule[] = [
   {
     id: 'wcag-luminance',
     finds: 'relative luminance (0.2126 R + 0.7152 G + 0.0722 B)',
@@ -145,13 +169,13 @@ export const AUDIT_RULES = [
  * Every finding in one file's text: `{ line, column, rule, match }`, 1-based,
  * in reading order.
  */
-export function auditText(text) {
+export function auditText(text: string): AuditMatch[] {
   const lines = text.split(/\r?\n/);
-  const findings = [];
+  const findings: AuditMatch[] = [];
   for (const rule of AUDIT_RULES) {
-    const patterns = rule.constants ?? [rule.pattern];
-    const hits = [];
-    const seen = new Set();
+    const patterns = rule.constants ?? (rule.pattern ? [rule.pattern] : []);
+    const hits: Omit<AuditMatch, 'rule'>[] = [];
+    const seen = new Set<number>();
     lines.forEach((line, i) => {
       patterns.forEach((pattern, p) => {
         for (const m of line.matchAll(pattern)) {
@@ -167,8 +191,10 @@ export function auditText(text) {
 }
 
 /** The rule with this id. */
-export function ruleOf(id) {
-  return AUDIT_RULES.find((rule) => rule.id === id);
+export function ruleOf(id: string): AuditRule {
+  const rule = AUDIT_RULES.find((r) => r.id === id);
+  if (!rule) throw new GlazeError(`no audit rule "${id}"`);
+  return rule;
 }
 
 /**
@@ -176,9 +202,9 @@ export function ruleOf(id) {
  * given, whatever its extension; a folder is walked, skipping
  * `SKIPPED_DIRS`, dot-folders and `.min.` files.
  */
-export function filesUnder(paths) {
-  const files = [];
-  const walk = (dir) => {
+export function filesUnder(paths: readonly string[]): string[] {
+  const files: string[] = [];
+  const walk = (dir: string) => {
     for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
       a.name.localeCompare(b.name),
     )) {
@@ -204,7 +230,7 @@ export function filesUnder(paths) {
 }
 
 /** Every finding in the files under `paths`: `{ file, line, column, rule, match }`. */
-export function auditPaths(paths) {
+export function auditPaths(paths: readonly string[]): AuditFinding[] {
   return filesUnder(paths).flatMap((file) =>
     auditText(readFileSync(file, 'utf8')).map((finding) => ({
       file,
