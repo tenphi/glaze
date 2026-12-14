@@ -1,5 +1,13 @@
 # @tenphi/glaze
 
+## 3.5.0
+
+### Minor Changes
+
+- [#139](https://github.com/tenphi/glaze/pull/139) [`e75433c`](https://github.com/tenphi/glaze/commit/e75433c48a2879488f5565afaf54a43fadcd3ace) Thanks [@tenphi](https://github.com/tenphi)! - New `glaze` command line, for people and CI: `npx @tenphi/glaze inspect src/theme.ts` resolves a theme or palette in light, dark and high contrast and checks every contrast floor, `glaze color` resolves one color and its contrast on a base, `glaze contrast` measures two colors, and `glaze audit` finds color math written by hand. They take the options, and print the text and `--json`, of the harness tools. Exit codes: 0 clean, 1 found something (a missed floor, color math), 2 bad input, so a CI step fails on a missed floor. Always run it as `npx @tenphi/glaze`: `npx glaze` outside a project with Glaze installs an unrelated package. See the new Command line reference page.
+
+- [#139](https://github.com/tenphi/glaze/pull/139) [`e75433c`](https://github.com/tenphi/glaze/commit/e75433c48a2879488f5565afaf54a43fadcd3ace) Thanks [@tenphi](https://github.com/tenphi)! - For coding agents (through harnesspm): `glaze:inspect`, `glaze:color`, `glaze:contrast` and `glaze:audit` now run the `glaze` command, with the same options, output and exit codes. They need harnesspm 0.24.0 or later, which runs a package's own bin: with an older harnesspm the tools don't run, so update `@harnesspm/cli`. `@tenphi/glaze/harness/measure` keeps its exports and signatures, now built with generated types, and throws `GlazeError` (still an `Error`) on bad input.
+
 ## 3.4.1
 
 ### Patch Changes
