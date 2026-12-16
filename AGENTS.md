@@ -155,7 +155,7 @@ The harness that consumer projects get through [harnesspm](https://www.npmjs.com
 ## Stack
 
 - **Language:** TypeScript (strict mode, `consistent-type-imports` enforced)
-- **Build:** [tsdown](https://github.com/rolldown/tsdown) — the library as ESM + CJS; the measuring module (`dist/measure.mjs`) and the `glaze` bin (`dist/cli.mjs`) as ESM, built with the library so they import its chunk instead of a copy; dts + sourcemaps
+- **Build:** [tsdown](https://github.com/rolldown/tsdown) — the library as ESM + CJS; the measuring module (`dist/measure.mjs`) and the `glaze` bin (`dist/cli.mjs`) as ESM, built with the library so they import its chunk instead of a copy (CI fails when any built file but `dist/cli.mjs` imports a `node:` module, as a shared chunk did with tsdown 0.20); dts + sourcemaps
 - **Test:** [Vitest 4](https://vitest.dev/) with globals enabled; `@tenphi/tasty` is a devDependency only, for the compile test in `src/hdr.test.ts` that renders real `tasty()` output and checks which value each dark / high-contrast / HDR context gets
 - **Lint:** ESLint 10 + typescript-eslint + `eslint-config-prettier`
 - **Format:** Prettier — single quotes, semicolons, trailing commas, 80 cols
@@ -186,7 +186,7 @@ For a new public method on `glaze` (e.g. another statics entry), the wiring live
 
 ## CI/CD & Release
 
-- **CI:** Runs build, a smoke test of the built `glaze` bin, lint, format check, typecheck, tests, `pnpm check:harness` (builds the Markdown docs and validates `harness/`) and the docs site build on push to `main` and PRs.
+- **CI:** Runs build, a smoke test of the built `glaze` bin, a check that no built file but the bin imports a Node built-in, lint, format check, typecheck, tests, `pnpm check:harness` (builds the Markdown docs and validates `harness/`) and the docs site build on push to `main` and PRs.
 - **Release:** On push to `main`, `changesets/action` either creates a version PR or publishes to npm.
 - **Snapshot:** Comment `/snapshot` on a PR to publish a `0.0.0-snapshot.<sha>` release.
 - **npm trusted publishing:** Uses OIDC provenance via the `release` GitHub environment; the workflow requires `environment: release` for npm to accept the OIDC token.
