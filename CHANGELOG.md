@@ -1,5 +1,11 @@
 # @tenphi/glaze
 
+## 3.5.2
+
+### Patch Changes
+
+- [#144](https://github.com/tenphi/glaze/pull/144) [`f12ca95`](https://github.com/tenphi/glaze/commit/f12ca95838b5a5838cf3757ecd97e0edf0a61dce) Thanks [@tenphi](https://github.com/tenphi)! - The library no longer imports `node:module`, which 3.5.0 and 3.5.1 did through a build chunk shared with the `glaze` bin. A browser bundle builds again in webpack 5, and Vite no longer warns that it externalized `node:module`.
+
 ## 3.5.1
 
 ### Patch Changes
