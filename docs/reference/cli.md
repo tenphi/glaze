@@ -1,6 +1,7 @@
 ---
 title: Command line
 description: The glaze command — inspect, color, contrast and audit — with every option and exit code, for people, CI and coding agents.
+next: { link: "/getting-started/#working-with-ai-agents", label: Set up your AI agent }
 ---
 
 The package has a `glaze` command. It checks themes and colors without writing code: it resolves a theme in all four schemes and checks every contrast floor, resolves one color on a base, measures two colors, and finds color math written by hand.

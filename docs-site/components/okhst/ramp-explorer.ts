@@ -6,35 +6,29 @@
  * math in the browser, from the bundle `glaze-preview.ts` describes.
  */
 
-import { GLAZE_SCRIPT, previewBaseCss } from '../glaze-preview';
+import {
+  GLAZE_SCRIPT,
+  previewBaseCss,
+  radioGroup,
+  slider,
+} from '../glaze-preview';
 import type { GlazePreviewSource } from '../glaze-preview';
 import { inkForLuminance } from '../glaze-docs';
 
 export function rampExplorer(): GlazePreviewSource {
   const html = `<div class="demo">
   <div class="controls" role="group" aria-label="Ramp" hidden>
-    <div class="field">
-      <label for="hue">Hue</label>
-      <output for="hue" id="hue-value" aria-live="off">280°</output>
-      <input type="range" id="hue" min="0" max="359" value="280">
-    </div>
-    <div class="field">
-      <label for="saturation">Saturation</label>
-      <output for="saturation" id="saturation-value" aria-live="off">80</output>
-      <input type="range" id="saturation" min="0" max="100" value="80">
-    </div>
-    <div class="field">
-      <label for="steps">Steps</label>
-      <output for="steps" id="steps-value" aria-live="off">11</output>
-      <input type="range" id="steps" min="3" max="21" value="11">
-    </div>
+    ${slider('hue', 'Hue', 280, 359)}
+    ${slider('saturation', 'Saturation', 80)}
+    ${slider('steps', 'Steps', 11, 21, 3)}
     <div class="options">
-      <fieldset class="segmented">
-        <legend class="visually-hidden">Spacing</legend>
-        <label><input type="radio" name="axis" value="tone" checked>Tone</label>
-        <label><input type="radio" name="axis" value="lightness">OKHSL lightness</label>
-      </fieldset>
-      <label class="check"><input type="checkbox" id="pastel">Pastel</label>
+      ${radioGroup('axis', 'Spacing', { tone: 'Tone', lightness: 'OKHSL lightness' }, 'tone')}
+      <glaze-checkbox>
+        <label data-uni="checkbox" class="check">
+          <input type="checkbox" data-element="Input" id="pastel">
+          <span data-element="Label">Pastel</span>
+        </label>
+      </glaze-checkbox>
     </div>
   </div>
   <div class="result" hidden>
@@ -128,9 +122,9 @@ const INK = { dark: '${inkForLuminance(1)}', light: '${inkForLuminance(0)}' };
 const MIN_CELL = 36;
 
 const $ = (id) => document.getElementById(id);
-const inputs = { hue: $('hue'), saturation: $('saturation'), steps: $('steps') };
+const inputs = { hue: $('hue-slider'), saturation: $('saturation-slider'), steps: $('steps-slider') };
 const pastel = $('pastel');
-const axes = [...document.querySelectorAll('input[name="axis"]')];
+const axes = $('axis');
 
 const ratio = (a, b) => contrastRatioFromLuminance(a, b).toFixed(2);
 const label = (value) => String(+value.toFixed(1));
@@ -141,7 +135,7 @@ function render() {
   const hue = +inputs.hue.value;
   const saturation = +inputs.saturation.value;
   const steps = +inputs.steps.value;
-  const axis = axes.find((a) => a.checked).value;
+  const axis = axes.value;
   const s = saturation / 100;
   const p = pastel.checked;
 
@@ -187,10 +181,6 @@ function render() {
     })
     .join('\\n');
 
-  $('hue-value').textContent = hue + '°';
-  $('saturation-value').textContent = saturation;
-  $('steps-value').textContent = steps;
-  inputs.hue.setAttribute('aria-valuetext', hue + ' degrees');
   fit();
 }
 
@@ -203,17 +193,34 @@ function fit() {
   $('ratios').hidden = width < MIN_CELL;
 }
 
-for (const input of [...Object.values(inputs), pastel, ...axes]) {
-  input.addEventListener('input', render);
-  // Read the summary out once a change settles, not on every step of a drag.
-  input.addEventListener('change', () => {
-    $('announce').textContent = $('summary').textContent;
-  });
+function announce() {
+  $('announce').textContent = $('summary').textContent;
 }
+
+for (const input of Object.values(inputs)) {
+  input.addEventListener('valuechange', (event) => {
+    input.value = event.detail;
+    render();
+  });
+  // Read the summary once per gesture, even when a key is held down.
+  input.addEventListener('valuecommit', announce);
+}
+axes.addEventListener('valuechange', (event) => {
+  axes.value = event.detail;
+  render();
+  announce();
+});
+pastel.addEventListener('change', () => {
+  render();
+  announce();
+});
 
 render();
 for (const hidden of document.querySelectorAll('.controls, .result')) hidden.hidden = false;
-new ResizeObserver(fit).observe($('ramp'));`;
+fit();
+// Toggling the ratios changes the frame height. Let Cookbook finish
+// measuring this frame before changing the layout for the next one.
+new ResizeObserver(() => requestAnimationFrame(fit)).observe($('ramp'));`;
 
   return {
     html,

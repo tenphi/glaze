@@ -1,6 +1,7 @@
 ---
 title: Getting started
 description: Install Glaze, build a first theme step by step, and export it.
+next: { link: /schemes, label: Explore the four modes }
 ---
 
 import { Callout, Card, CardGrid, CodeGroup } from '@tenphi/cookbook/components';
@@ -433,6 +434,46 @@ brandText.css({ name: 'brand-text' });
 The light variant reproduces `#7a4dbf` exactly because it already passes 4.5:1
 on that surface. The dark and high-contrast variants adapt, and the floor holds
 in each of them. See [Color tokens](./reference/color-tokens.md).
+
+## Working with AI agents
+
+Give your agent a relationship it can express in the theme. For example,
+ask it to keep link text at WCAG AA against the card, move the border eight
+tones from the card, and check all four modes. The agent can update
+`base`, `tone`, and `contrast` together in one definition for each color.
+
+Export the theme from your file (for example, add `export { theme };` to
+`theme.ts`). With Node 22.18 or later, you or your agent can check it directly.
+
+```bash
+npx @tenphi/glaze inspect theme.ts
+```
+
+The report lists each color and its base, the measured contrast in each
+scheme, and any missed targets. The command exits with code 1 if a target
+is missed, so you can also run it in CI. To check a pair before adding it
+to the theme, try `npx @tenphi/glaze contrast '#333' '#fff'`.
+
+### Connect the agent tools
+
+The package includes the `glaze-theme` skill, versioned Markdown docs, and
+four [command-line tools](./reference/cli.md). If your project uses
+[harnesspm](https://www.npmjs.com/package/@harnesspm/cli) 0.24.0 or later,
+it discovers them in your installed Glaze package. To set up harnesspm in a
+new project after installing Glaze, run
+
+```bash
+npm i -D @harnesspm/cli
+npx -y @harnesspm/cli init
+```
+
+For projects that trust Glaze, add `"@tenphi/glaze": true` to the
+`trust` object in `harnesspm.json`. Your agent can then run
+`glaze:inspect`, `glaze:color`, `glaze:contrast`, and `glaze:audit`.
+
+```bash
+npx -y @harnesspm/cli run glaze:inspect theme.ts
+```
 
 ## Concepts at a glance
 

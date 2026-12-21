@@ -126,9 +126,9 @@ The harness that consumer projects get through [harnesspm](https://www.npmjs.com
 
 | File | Description |
 |---|---|
-| [docs-site/index.mdx](docs-site/index.mdx) | Home page. Opens with the theme playground: a Cookbook `Preview` built by `docs-site/components/home/theme-playground.ts` that re-solves the `UiPreview` card's theme in the browser as the reader moves hue, saturation, and contrast-level sliders. |
+| [docs-site/index.mdx](docs-site/index.mdx) | Home page. The Cookbook hero override and four-mode sampler live in `docs-site/components/home/`. `samples.ts` solves the themes at build time. The interactive card with hue, saturation, and contrast sliders lives on the schemes page in `docs-site/components/schemes/theme-playground.ts`. |
 | [docs-site/components/](docs-site/components/README.md) | Live-example components (`Example`, `Swatches`, `UiPreview`, `SchemeGrid`, `ToneRamp`, page-specific folders). They resolve themes from `src/` at build time and pass colors through Tasty `styles` — Cookbook rejects `style` attributes and non-Tasty CSS. `glaze-preview.ts` holds what the `Preview` frames that run Glaze share. `markdown.ts` gives each component its Markdown form for the shipped docs. See the folder's README before adding one. |
-| [docs-site/demo-bundle.ts](docs-site/demo-bundle.ts) | Astro integration that builds `src/index.ts` into `public/demo/glaze.iife.js` (a `Glaze` global; generated and git-ignored) when the site starts or builds, and again in dev on a source change. A `Preview` that runs Glaze inlines it through `scripts`. |
+| [docs-site/demo-bundle.ts](docs-site/demo-bundle.ts) | Astro integration that bundles [preview-entry.ts](docs-site/preview-entry.ts) into `public/demo/glaze.iife.js` (generated and git-ignored). Each interactive `Preview` inlines it through `scripts` to register UniAria controls and expose the Glaze functions it uses. |
 
 ## Commands
 

@@ -1,5 +1,5 @@
 /**
- * Source for the home page's theme playground: a Cookbook `Preview` (a
+ * Source for the schemes guide's theme playground: a Cookbook `Preview` (a
  * sandboxed frame that runs its own HTML, CSS, and JavaScript) holding the
  * `UiPreview` product card with sliders for the seed hue, saturation, and
  * manual contrast level, and the measured WCAG contrast of the card's text,
@@ -13,7 +13,13 @@
  */
 
 import { UI_COLORS, UI_DEMO, UI_ROLES } from '../demo-themes';
-import { GLAZE_SCRIPT, previewBaseCss, roleVars } from '../glaze-preview';
+import {
+  GLAZE_SCRIPT,
+  previewBaseCss,
+  radioGroup,
+  roleVars,
+  slider,
+} from '../glaze-preview';
 import type { GlazePreviewSource } from '../glaze-preview';
 
 /** A measured pair: text on its background, and the floor one of them holds. */
@@ -56,29 +62,12 @@ export function themePlayground(): GlazePreviewSource {
     <code id="call" hidden></code>
   </div>
   <div class="controls" role="group" aria-label="Theme" hidden>
-    <div class="field">
-      <label for="hue">Hue</label>
-      <output for="hue" id="hue-value" aria-live="off">${hue}°</output>
-      <input type="range" id="hue" min="0" max="359" value="${hue}">
-    </div>
-    <div class="field">
-      <label for="saturation">Saturation</label>
-      <output for="saturation" id="saturation-value" aria-live="off">${saturation}</output>
-      <input type="range" id="saturation" min="0" max="100" value="${saturation}">
-    </div>
-    <div class="field">
-      <label for="level">Contrast level</label>
-      <output for="level" id="level-value" aria-live="off">0</output>
-      <input type="range" id="level" min="0" max="100" value="0" aria-describedby="level-hint">
-      <small id="level-hint">0 is the palette as authored; 100 is its high-contrast tier.</small>
-    </div>
+    ${slider('hue', 'Hue', hue, 359)}
+    ${slider('saturation', 'Saturation', saturation)}
+    ${slider('level', 'Contrast level', 0, 100, 0, '0 uses the original palette. 100 uses its high-contrast colors.')}
     <div class="actions">
-      <fieldset class="segmented">
-        <legend class="visually-hidden">Scheme</legend>
-        <label><input type="radio" name="scheme" value="light">Light</label>
-        <label><input type="radio" name="scheme" value="dark">Dark</label>
-      </fieldset>
-      <button type="button" id="reset">Reset</button>
+      ${radioGroup('scheme', 'Scheme', { light: 'Light', dark: 'Dark' })}
+      <glaze-button id="reset"><button data-uni="button" type="button">Reset</button></glaze-button>
     </div>
   </div>
   <p class="visually-hidden" aria-live="polite" id="announce"></p>
@@ -134,7 +123,7 @@ export function themePlayground(): GlazePreviewSource {
 .readouts small { font-size: 12px; color: var(--text-soft); }
 .controls { display: grid; gap: 16px; }
 .actions { display: flex; align-items: center; gap: 8px; }
-.actions .segmented { flex: 1; }`;
+.actions glaze-radio-group { flex: 1; }`;
 
   const javascript = `// The card's color definitions (UI_COLORS), and which color paints each part.
 const COLORS = ${JSON.stringify(UI_COLORS)};
@@ -160,8 +149,8 @@ const {
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
-const inputs = { hue: $('hue'), saturation: $('saturation'), level: $('level') };
-const radios = [...document.querySelectorAll('input[name="scheme"]')];
+const inputs = { hue: $('hue-slider'), saturation: $('saturation-slider'), level: $('level-slider') };
+const schemes = $('scheme');
 const darkQuery = matchMedia('(prefers-color-scheme: dark)');
 // 'light' or 'dark' once the reader picks one; until then, follow the page.
 let pinned = null;
@@ -187,11 +176,6 @@ function solve() {
     css: theme.json({ format: 'rgb', modes: { dark: true, highContrast: false } }),
     variants: theme.resolve(),
   };
-  $('hue-value').textContent = hue + '°';
-  $('saturation-value').textContent = saturation;
-  $('level-value').textContent = level;
-  inputs.hue.setAttribute('aria-valuetext', hue + ' degrees');
-  inputs.level.setAttribute('aria-valuetext', level + ' of 100');
   $('call').textContent =
     'glaze(' + hue + ', ' + saturation + (level ? ', { contrastLevel: ' + level + ' }' : '') + ')';
   paint();
@@ -203,7 +187,7 @@ function paint() {
     root.style.setProperty('--' + part, solved.css[name][s]);
   }
   root.style.colorScheme = s;
-  for (const radio of radios) radio.checked = radio.value === s;
+  schemes.value = s;
 
   const { level } = seed();
   for (const [id, { fg, bg, contrast }] of Object.entries(READOUTS)) {
@@ -225,20 +209,21 @@ function announce() {
 }
 
 for (const input of Object.values(inputs)) {
-  input.addEventListener('input', solve);
-  input.addEventListener('change', announce);
-}
-for (const radio of radios) {
-  radio.addEventListener('change', () => {
-    pinned = radio.value;
-    paint();
-    announce();
+  input.addEventListener('valuechange', (event) => {
+    input.value = event.detail;
+    solve();
   });
+  input.addEventListener('valuecommit', announce);
 }
+schemes.addEventListener('valuechange', (event) => {
+  pinned = event.detail;
+  paint();
+  announce();
+});
 darkQuery.addEventListener('change', () => {
   if (!pinned) paint();
 });
-$('reset').addEventListener('click', () => {
+$('reset').addEventListener('press', () => {
   inputs.hue.value = DEFAULTS.hue;
   inputs.saturation.value = DEFAULTS.saturation;
   inputs.level.value = DEFAULTS.level;

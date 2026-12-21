@@ -91,21 +91,25 @@ them from `primitives.tsx` and the helpers in `glaze-docs.ts`:
 ### Previews that run code
 
 A Cookbook `Preview` is a sandboxed frame with its own HTML, CSS, and
-JavaScript — the one place a page may run scripts. Build its source in a
+JavaScript. Build its source in a
 generator that returns `PreviewSource` (`glaze-docs.ts`) and spread it into
 `<Preview title="…" {...source} />`; the site hides the source disclosure.
 
 - `shadows-and-glows/hdr-preview.ts` resolves at build time and writes the
   values into the source as literals.
-- `home/theme-playground.ts` (the home page's card) and
+- `schemes/theme-playground.ts` (the manual contrast slider) and
   `okhst/ramp-explorer.ts` run Glaze in the frame. They pass `GLAZE_SCRIPT`
-  as `scripts` — the browser bundle `docs-site/demo-bundle.ts` builds — and
-  call the `Glaze` global. `glaze-preview.ts` holds what they share: the
-  script path, `previewBaseCss()` (the frame's colors from `UI_DEMO` in light
-  and dark, and its control styles), and the `GlazePreviewSource` type, whose
-  `height` each generator sets to its frame's height on a desktop-width page,
-  so the frame doesn't grow on load there. Each such preview inlines the whole
-  bundle (about 27 KB gzipped) into its page, so keep it to one per page.
+  as `scripts` and call the `Glaze` global. `docs-site/demo-bundle.ts` builds
+  `preview-entry.ts` with the Glaze exports and UniAria controls the frames
+  use. `glaze-preview.ts` provides the shared slider and radio group markup,
+  `previewBaseCss()` (the controls and the frame's colors from `UI_DEMO`),
+  and the `GlazePreviewSource` type. Set `height` to the initial desktop
+  height. Each preview inlines the bundle, so keep it to one per page.
+
+The homepage and both frames register their own `glaze-*` custom elements
+with UniAria. See `behaviors.ts` for shared definitions, `home/Elements.tsx`
+for the server-rendered controls, and `home/controls.ts` for the homepage's
+press and selection handlers. Cookbook provides UniAria tabs for code groups.
 
 Inside the frame, plain CSS and `<style>` are fine. The frame can't see the
 site's fonts, its high-contrast choice, or its links, and has no clipboard;

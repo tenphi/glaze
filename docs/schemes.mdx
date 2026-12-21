@@ -3,10 +3,13 @@ title: Light, dark, and high contrast
 description: How one color definition adapts to light, dark, and high-contrast schemes, and the options that steer it.
 ---
 
-import { Callout } from '@tenphi/cookbook/components';
+import { Callout, Preview } from '@tenphi/cookbook/components';
+import { themePlayground } from '../docs-site/components/schemes/theme-playground.ts';
 import SchemeGrid from '../docs-site/components/SchemeGrid.tsx';
 import WindowMap from '../docs-site/components/schemes/WindowMap.tsx';
 import SchemeExample from '../docs-site/components/schemes/SchemeExample.astro';
+
+export const playground = themePlayground();
 
 You define each color once. Glaze resolves it four times — light, dark, light
 high contrast, and dark high contrast — by moving its **tone** through a
@@ -526,6 +529,12 @@ high-contrast resolution (`100`), and every level in between is resolved at
 that level. The default, `'auto'`, takes the authored normal entries as they
 are. The authoring work is the same: the high-contrast pairs you already wrote
 are what the slider ramps toward.
+
+<Preview title="Try the same card at different hues, saturations, and contrast levels" {...playground} />
+
+Move the contrast level from 0 to 100. The minimum WCAG ratio for the
+body text, link, and button label rises from 4.5:1 to 7:1. Change the
+hue or switch to dark mode to see Glaze solve each pair again.
 
 `contrastLevel` is a config field, so it works globally, per theme, per token,
 and through `extend()`:
