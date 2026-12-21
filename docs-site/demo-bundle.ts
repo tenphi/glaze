@@ -1,5 +1,5 @@
 /**
- * Builds Glaze from `src/` as one self-contained, minified browser script —
+ * Builds Glaze and the preview controls as one self-contained, minified browser script —
  * `public/demo/glaze.iife.js`, exposing a `Glaze` global — for the live
  * demos that run inside Cookbook `Preview` frames (see
  * `components/glaze-preview.ts`). Cookbook inlines a
@@ -15,14 +15,15 @@ import { build } from 'tsdown';
 
 export default function glazeDemoBundle(): AstroIntegration {
   let root = '';
-  let srcDir = '';
+  let sources: string[];
   let outDir = '';
 
   const bundle = () =>
     build({
       config: false,
       cwd: root,
-      entry: { glaze: 'src/index.ts' },
+      entry: { glaze: 'docs-site/preview-entry.ts' },
+      define: { 'process.env.NODE_ENV': JSON.stringify('production') },
       format: 'iife',
       globalName: 'Glaze',
       platform: 'browser',
@@ -41,7 +42,11 @@ export default function glazeDemoBundle(): AstroIntegration {
     hooks: {
       'astro:config:setup': async ({ config }) => {
         root = fileURLToPath(config.root);
-        srcDir = fileURLToPath(new URL('src/', config.root));
+        sources = [
+          'src/',
+          'docs-site/preview-entry.ts',
+          'docs-site/components/behaviors.ts',
+        ].map((path) => fileURLToPath(new URL(path, config.root)));
         outDir = fileURLToPath(new URL('demo/', config.publicDir));
         await bundle();
       },
@@ -52,7 +57,11 @@ export default function glazeDemoBundle(): AstroIntegration {
           if (event !== 'add' && event !== 'change' && event !== 'unlink') {
             return;
           }
-          if (!file.startsWith(srcDir) || file.endsWith('.test.ts')) return;
+          if (
+            !sources.some((path) => file.startsWith(path)) ||
+            file.endsWith('.test.ts')
+          )
+            return;
           queue = queue
             .then(bundle)
             .catch((error: unknown) =>

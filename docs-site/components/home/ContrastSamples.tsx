@@ -2,7 +2,7 @@
  * Text samples painted on their background, each labelled with the contrast
  * measured between the two resolved colors for the active scheme — the WCAG
  * ratio by default, or the APCA Lc. Follows the reader's appearance unless a
- * scheme is pinned. Used on the home page and in Getting started.
+ * scheme is pinned. Used in Getting started.
  */
 
 import type { ReactNode } from 'react';

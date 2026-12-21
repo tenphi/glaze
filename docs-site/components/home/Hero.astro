@@ -1,0 +1,12 @@
+---
+import Billboard from './Billboard';
+---
+
+<Billboard />
+
+<script>
+  import { setupHome } from './controls';
+
+  setupHome();
+  document.addEventListener('astro:page-load', setupHome);
+</script>
