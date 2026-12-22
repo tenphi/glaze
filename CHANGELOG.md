@@ -1,5 +1,13 @@
 # @tenphi/glaze
 
+## 3.5.3
+
+### Patch Changes
+
+- [#146](https://github.com/tenphi/glaze/pull/146) [`801e681`](https://github.com/tenphi/glaze/commit/801e681808bd4d6d3da46eb7290b4b8121d65eb3) Thanks [@tenphi](https://github.com/tenphi)! - Explore four color modes side by side on the new Glaze homepage, copy the matching TypeScript theme, and follow the guide to check contrast with the CLI or a coding agent. UniAria now powers the interactive controls and code tabs across the site.
+
+- [#148](https://github.com/tenphi/glaze/pull/148) [`d97f016`](https://github.com/tenphi/glaze/commit/d97f0169343bd58dcaffdc0c1966525d1c9b7a24) Thanks [@tenphi](https://github.com/tenphi)! - Teach coding agents to build a whole palette for a design system: what to collect, how to define each color, which color goes where and how to check it. Short task guides cover button and disabled states, areas that are always dark, shadows, exports and warnings. The installed `docs/llms.txt` replaces the built Markdown docs and keeps the full reference one step away. The guides on the site are rewritten to be shorter, and the palette guide now covers every button state, disabled controls, and the shadows of outline and primary buttons, with the reasons behind them.
+
 ## 3.5.2
 
 ### Patch Changes
