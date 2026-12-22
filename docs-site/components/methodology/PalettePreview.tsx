@@ -175,7 +175,7 @@ function borderOf({ colors, scheme }: PaintProps) {
   return colors.border ? { border: borderIn(colors.border, scheme) } : {};
 }
 
-/** A solid button: one opaque fill per state, and no border. */
+/** A solid button: one opaque fill per state, no border, always raised. */
 export function PrimaryButton(
   props: PaintProps & { state?: ButtonState; children: ReactNode },
 ) {
@@ -195,7 +195,7 @@ export function PrimaryButton(
         fill: c(fill),
         border: '1bw solid #clear',
         color: c(disabled ? 'disabled-text' : 'accent-surface-text'),
-        ...(disabled ? {} : boxShadow(props, 'shadow-accent', LINE, TAIL)),
+        ...boxShadow(props, 'shadow-accent', LINE, TAIL),
       }}
     >
       {props.children}
@@ -203,7 +203,10 @@ export function PrimaryButton(
   );
 }
 
-/** A bordered button: a tint of its own text over the surface per state. */
+/**
+ * A bordered button: a tint of its own text over the surface per state,
+ * always raised.
+ */
 export function OutlineButton(
   props: PaintProps & { state?: ButtonState; children: ReactNode },
 ) {
@@ -218,7 +221,7 @@ export function OutlineButton(
         fill: c(disabled ? 'disabled-surface' : 'surface'),
         color: c(disabled ? 'disabled-text' : 'surface-text'),
         ...borderOf(props),
-        ...(disabled ? {} : boxShadow(props, 'shadow-sm', LINE)),
+        ...boxShadow(props, 'shadow-sm', LINE),
       }}
     >
       {layer ? <Layer styles={{ fill: c(layer) }} /> : null}

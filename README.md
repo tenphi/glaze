@@ -39,7 +39,7 @@ theme.colors({
   border: { base: 'surface', tone: ['-10', '-30'], saturation: 0.175 },
 
   // A button: the white label is the base, and the fill gets darker until it reads
-  'accent-surface-text': { tone: 100, mode: 'fixed' },
+  'accent-surface-text': { tone: 100, saturation: 0, mode: 'fixed' },
   'accent-surface': {
     base: 'accent-surface-text',
     tone: '-49',

@@ -132,9 +132,25 @@ describe('agent docs', () => {
     expect(router).toEqual(expect.arrayContaining(pages('docs/reference')));
   });
 
-  it('stays short: a page under 3 KB, the always-on rule under 640 bytes', () => {
+  it('has a palette whose floors hold for any seed', () => {
+    const code = codeOf('docs/agent/palette.md');
+    for (let hue = 0; hue < 360; hue += 30) {
+      for (const saturation of [0, 40, 80, 100]) {
+        const seeded = code.replace(
+          'glaze(280, 80)',
+          `glaze(${hue}, ${saturation})`,
+        );
+        expect(seeded).toContain(`glaze(${hue}, ${saturation})`);
+        new Function('glaze', `${seeded}\npalette.tokens();`)(glaze);
+      }
+    }
+    expect(warn.mock.calls).toEqual([]);
+  });
+
+  it('stays short: a page under 3 KB, the palette method under 12 KB, the always-on rule under 640 bytes', () => {
     const size = (file) => Buffer.byteLength(read(file));
-    expect(AGENT_PAGES.filter((file) => size(file) > 3072)).toEqual([]);
+    const limit = (file) => (file.endsWith('/palette.md') ? 12288 : 3072);
+    expect(AGENT_PAGES.filter((file) => size(file) > limit(file))).toEqual([]);
     expect(size('harness/dev.harnesspm/rules/colors.md')).toBeLessThan(640);
   });
 

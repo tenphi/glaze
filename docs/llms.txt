@@ -1,15 +1,17 @@
 # @tenphi/glaze
 
-Before you add or change a color read [color rules](agent/colors.md). Choose one task. Follow links if blocked.
+- **A new palette, a design system, or a rewrite of one**: read [Build a palette](agent/palette.md) in full first. It has the method, the palette, which color goes where, and how to check it.
+- **One color**: read [color rules](agent/colors.md), then the page of the task below. Follow links if blocked.
 
 ## Define
 
-- [Start a palette](agent/palette.md)
 - [Buttons and disabled states](agent/buttons.md)
 - [Shadows](agent/shadows.md)
 - [Hover, selected and tinted layers](agent/layers.md)
 - [Exact brand color](agent/brand.md)
 - [Status themes](agent/status.md)
+- [Charts, code, field borders, second brand, text on several surfaces](agent/more-colors.md)
+- [An area that is always dark](agent/dark-area.md)
 
 ## Adapt
 

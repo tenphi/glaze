@@ -20,7 +20,8 @@ theme.colors({
 
 - **`bg` is the surface under the shadow.** A shadow on another surface needs its own color.
 - **`fg` is the object that casts it.** Set it for a solid button: its dark edge hides a plain shadow.
-- **Buttons use small fixed pixels** with a negative spread, so the shadow is a line under the button.
+- **Buttons use small fixed pixels** with a negative spread, so the shadow is a line under the button. It is the same in every state, disabled too. Text fields and text buttons have none.
+- **Joined buttons share one shadow**, under the whole row.
 - **Dark high contrast has no shadows**, since its page is pure black. A strong `border` replaces them: `['-10', '-30']`.
 
 To lighten instead, use `type: 'glow'` with the same fields. [Tint, HDR and other tuning](../reference/color-definitions.md#lightingtuning)

@@ -17,8 +17,9 @@ export type StepId =
   | 'text'
   | 'primary'
   | 'outline'
+  | 'raised'
   | 'disabled'
-  | 'shadows'
+  | 'elevation'
   | 'accents'
   | 'overlays';
 
@@ -67,7 +68,7 @@ export const STEPS: Record<StepId, ColorMap> = {
     },
   },
   primary: {
-    'accent-surface-text': { tone: 100, mode: 'fixed' },
+    'accent-surface-text': { tone: 100, saturation: 0, mode: 'fixed' },
     'accent-surface': {
       base: 'accent-surface-text',
       tone: '-49',
@@ -103,6 +104,22 @@ export const STEPS: Record<StepId, ColorMap> = {
       inherit: false,
     },
   },
+  raised: {
+    'shadow-sm': {
+      type: 'shadow',
+      bg: 'surface',
+      intensity: 6,
+      inherit: false,
+    },
+    'shadow-accent': {
+      type: 'shadow',
+      bg: 'surface',
+      fg: 'accent-surface',
+      intensity: 6,
+      tuning: { objectInfluence: 1 },
+      inherit: false,
+    },
+  },
   disabled: {
     'disabled-text': {
       base: 'surface',
@@ -116,13 +133,7 @@ export const STEPS: Record<StepId, ColorMap> = {
       saturation: 0.1,
     },
   },
-  shadows: {
-    'shadow-sm': {
-      type: 'shadow',
-      bg: 'surface',
-      intensity: 6,
-      inherit: false,
-    },
+  elevation: {
     'shadow-md': {
       type: 'shadow',
       bg: 'surface',
@@ -135,14 +146,6 @@ export const STEPS: Record<StepId, ColorMap> = {
       intensity: 12,
       inherit: false,
     },
-    'shadow-accent': {
-      type: 'shadow',
-      bg: 'surface',
-      fg: 'accent-surface',
-      intensity: 6,
-      tuning: { objectInfluence: 1 },
-      inherit: false,
-    },
   },
   accents: {
     'accent-text': { base: 'surface', tone: '-49', contrast: 'AA' },
@@ -152,7 +155,7 @@ export const STEPS: Record<StepId, ColorMap> = {
       type: 'mix',
       base: 'surface',
       target: 'accent-surface',
-      value: 12,
+      value: [12, 20],
       blend: 'transparent',
     },
   },

@@ -20,4 +20,4 @@ palette.css({ prefix: { default: '' } }).light; // --surface-color, --danger-sur
 - **Override per theme** with `colors`, as `tinted` does.
 - **A `darkHue` on the default theme is inherited.** Set another one in each `extend()`.
 
-Use the disabled colors of the default theme for every status. [`extend()`](../reference/theme.md#themeextendoptions), [names and prefixes](names.md)
+Use the disabled colors and the button shadows of the default theme for every status. [`extend()`](../reference/theme.md#themeextendoptions), [names and prefixes](names.md)

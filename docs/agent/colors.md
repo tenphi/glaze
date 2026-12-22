@@ -1,5 +1,7 @@
 # Color rules
 
+To build a whole palette, read [Build a palette](palette.md) instead.
+
 Find the theme first: `rg 'glaze\(|glaze\.palette\(|\.extend\('`. Change definitions there, never the CSS or tokens exported from it.
 
 ```ts
@@ -10,7 +12,7 @@ theme.colors({
   surface: { tone: 100, saturation: 0.1 },
   'surface-text': { base: 'surface', tone: '-98', saturation: 0.2, contrast: 'AA' },
   border: { base: 'surface', tone: ['-10', '-30'], saturation: 0.175 },
-  'accent-surface-text': { tone: 100, mode: 'fixed' },
+  'accent-surface-text': { tone: 100, saturation: 0, mode: 'fixed' },
   'accent-surface': { base: 'accent-surface-text', tone: '-49', contrast: 'AA', mode: 'fixed' },
 });
 ```

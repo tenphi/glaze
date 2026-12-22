@@ -10,7 +10,7 @@ theme.colors({
   surface: { tone: 100, saturation: 0.1 },
   logo: { from: '#2f5bff', mode: 'static' }, // the same in every scheme
   'brand-text': { base: 'surface', from: '#2f5bff', contrast: 'AA' },
-  'accent-surface-text': { tone: 100, mode: 'fixed' },
+  'accent-surface-text': { tone: 100, saturation: 0, mode: 'fixed' },
   'accent-surface': { base: 'accent-surface-text', from: '#2f5bff', contrast: 'AA', mode: 'fixed' },
 });
 ```
@@ -28,4 +28,4 @@ theme.colors({
 
 - **Try it before editing**: `npx @tenphi/glaze color '#2f5bff' --base '#fff' --contrast AA`.
 
-If the exact value is not required, use the starter palette's [`accent-surface`](palette.md) with the brand's hue: it always fits a white label. [`from` rules](../reference/color-definitions.md#from)
+If the exact value is not required, use the palette's [`accent-surface`](palette.md#3-the-palette) with the brand's hue: it always fits a white label. [`from` rules](../reference/color-definitions.md#from)

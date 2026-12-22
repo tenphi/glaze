@@ -73,11 +73,11 @@ Each fact has one home:
 | Guides, `docs/*.mdx` | Why and when, shown on live examples | No, only on the site |
 | `docs/reference/` | Exact rules, options and types | Yes |
 | `docs/migration.md` | What changed between versions | Yes |
-| `docs/agent/` | One task: code to copy, and the mistakes to avoid | Yes |
+| `docs/agent/` | One task: code to copy, and the mistakes to avoid. `palette.md` is the whole method of building a palette | Yes |
 
 - **Write simply and briefly.** Say it once and link to the rest.
 - **A guide does not repeat the reference**, and neither tells the history of a feature.
-- **An agent page has complete code that runs without warnings.** It stays under 3 KB, and is listed in `docs/llms.txt`. The rule in `harness/` stays under 640 bytes, since every project that uses Glaze loads it. Keep its headings: other packages patch them.
+- **An agent page has complete code that runs without warnings.** It stays under 3 KB, and is listed in `docs/llms.txt`. `palette.md` may take 12 KB: an agent that builds a design system needs all of it, and the site's guide is not in the package. When the method in `docs/methodology.mdx` changes, change it there too. The rule in `harness/` stays under 640 bytes, since every project that uses Glaze loads it. Keep its headings: other packages patch them.
 - **The palette has one source**, `docs-site/components/methodology/palette.ts`. The code in `docs/methodology.mdx` and in the agent pages must match it.
 - **A shipped page links to a guide by its full URL**, since the guide is not in the package.
 - `scripts/docs.test.mjs` runs the agent examples, and checks sizes, links, headings and the palette.

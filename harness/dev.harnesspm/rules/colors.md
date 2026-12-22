@@ -2,7 +2,7 @@
 
 ## Where colors come from
 
-- Before you add or change a color, read `agent/colors.md`. Change the Glaze theme, not the CSS or tokens exported from it.
+- Before you add or change a color, read `agent/colors.md`. For a palette or a design system, read all of `agent/palette.md`. Change the Glaze theme, not the CSS or tokens exported from it.
 - Never write dark or high-contrast values by hand.
 
 ## Checking a theme
