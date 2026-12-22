@@ -1,13 +1,13 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "glaze",
-  "description": "Glaze color themes: the docs, a skill for creating and changing themes, and tools that resolve a theme, check its contrast and find color math written by hand",
+  "description": "Glaze color themes: short task pages and the reference, a skill for creating and changing themes, and tools that resolve a theme, check its contrast and find color math written by hand",
   "homepage": "https://glaze.tenphi.me",
   "repository": "https://github.com/tenphi/glaze",
   "keywords": ["glaze", "color", "theme", "contrast", "wcag", "apca"],
   "extensions": {
     "dev.harnesspm": {
-      "docs": "./docs",
+      "docs": "../docs",
       "scripts": {
         "inspect": {
           "bin": "glaze",

@@ -1,0 +1,40 @@
+# @tenphi/glaze
+
+Before you add or change a color read [color rules](agent/colors.md). Choose one task. Follow links if blocked.
+
+## Define
+
+- [Start a palette](agent/palette.md)
+- [Buttons and disabled states](agent/buttons.md)
+- [Shadows](agent/shadows.md)
+- [Hover, selected and tinted layers](agent/layers.md)
+- [Exact brand color](agent/brand.md)
+- [Status themes](agent/status.md)
+
+## Adapt
+
+- [Dark mode](agent/dark.md)
+- [High contrast](agent/contrast.md)
+
+## Export
+
+- [CSS variables](agent/css.md)
+- [Tailwind](agent/tailwind.md)
+- [Tasty](agent/tasty.md)
+- [JavaScript values, design tokens](agent/data.md)
+- [Names for several themes](agent/names.md)
+- [Change the hue in CSS](agent/rehue.md)
+
+## At runtime
+
+- [Colors users pick](agent/runtime.md)
+- [Measure and format](agent/measure.md)
+- [Save and restore a theme](agent/snapshots.md)
+
+## Check
+
+- [Missed floors and warnings](agent/fix.md)
+- [Commands](agent/tools.md)
+- [Upgrade Glaze](agent/upgrade.md)
+
+[Full reference](agent/reference.md)

@@ -1,18 +1,15 @@
 /**
  * What "Designing a palette" exports: the generated `palette.tasty()` and
  * `palette.css()` output for a few tokens of the composed palette, so the
- * prefix map's effect is visible on real values. `PaletteOutput.astro` shows
- * the blocks on the site; the docs build (`scripts/build-docs.mjs`) prints
- * the same ones.
+ * prefix's effect is visible on real values. `PaletteOutput.astro` shows it.
  *
- * The page configures `states` / `modes` globally with `glaze.configure()`.
- * The docs build shares one Glaze config between pages, so this passes the
- * same `states` / `modes` to the export call instead — the output is
- * identical.
+ * The page sets `states` / `modes` with `glaze.configure()`. This passes them
+ * to the export call instead, so the site build keeps the default config; the
+ * output is the same.
  */
 
-import { glaze, literal } from '../glaze-docs';
-import { paletteThemes } from './palette';
+import { glaze, literal } from '../glaze-docs.ts';
+import { paletteThemes } from './palette.ts';
 
 const SHOWN = [
   'surface',

@@ -1,8 +1,6 @@
 /**
  * What the tone figures build and measure (`ToneRamp`, `ToneDrift`,
- * `SchemeRamp`, `FloorCompare`). Each figure uses these, and so does its
- * Markdown form (`../markdown.ts`), so the site and the shipped docs print the
- * same values.
+ * `SchemeRamp`, `FloorCompare`).
  */
 
 import {

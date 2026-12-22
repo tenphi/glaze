@@ -1,7 +1,5 @@
 /**
- * What the mix figures build and measure. Each figure uses these, and so does
- * its Markdown form (`../markdown.ts`), so the site and the shipped docs print
- * the same values.
+ * What the mix figures build and measure.
  */
 
 import { okhslToLinearSrgb, variantToOkhsl } from '../../../src/index.ts';

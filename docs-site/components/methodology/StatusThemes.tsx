@@ -10,6 +10,7 @@ import { tasty } from '@tenphi/cookbook/styling';
 import { Eyebrow, Figure } from '../primitives';
 import { SCHEME_LABELS, paint } from '../glaze-docs';
 import type { Scheme, SchemeChoice, SchemeColors } from '../glaze-docs';
+import { PrimaryButton } from './PalettePreview';
 import { paletteThemes } from './palette';
 
 const List = tasty({ styles: { display: 'grid', gap: '1.5x' } });
@@ -44,16 +45,6 @@ const Strong = tasty({
 const Link = tasty({
   as: 'span',
   styles: { preset: 'small', fontWeight: 600, textDecoration: 'underline' },
-});
-const Button = tasty({
-  as: 'span',
-  styles: {
-    display: 'inline-grid',
-    padding: '0.5x 1.25x',
-    radius: '1r',
-    preset: 'small',
-    fontWeight: 600,
-  },
 });
 /**
  * The notice's buttons. They wrap as one group, so a narrow notice moves both
@@ -112,22 +103,16 @@ function Notices(props: { entries: Entry[]; scheme: SchemeChoice }) {
               </Strong>
               <Link styles={{ color: c('accent-text') }}>View logs</Link>
               <Actions>
-                <Button
-                  styles={{
-                    fill: c('accent-disabled-surface'),
-                    color: c('accent-disabled-surface-text'),
-                  }}
+                <PrimaryButton
+                  colors={e.colors}
+                  scheme={props.scheme}
+                  state="disabled"
                 >
                   Undo
-                </Button>
-                <Button
-                  styles={{
-                    fill: c('accent-surface'),
-                    color: c('accent-surface-text'),
-                  }}
-                >
+                </PrimaryButton>
+                <PrimaryButton colors={e.colors} scheme={props.scheme}>
                   Retry
-                </Button>
+                </PrimaryButton>
               </Actions>
             </Notice>
           </Item>

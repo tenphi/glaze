@@ -1,7 +1,6 @@
 /**
  * The props and printed source of a `TokenPair`: two standalone
- * `glaze.color()` tokens, a base and a color paired to it. Plain TypeScript,
- * so the docs build (`scripts/build-docs.mjs`) can print the same source.
+ * `glaze.color()` tokens, a base and a color paired to it.
  */
 
 import type { ReactNode } from 'react';

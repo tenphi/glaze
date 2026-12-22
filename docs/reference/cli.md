@@ -1,10 +1,9 @@
 ---
 title: Command line
-description: The glaze command — inspect, color, contrast and audit — with every option and exit code, for people, CI and coding agents.
-next: { link: "/getting-started/#working-with-ai-agents", label: Set up your AI agent }
+description: The glaze command (inspect, color, contrast and audit) with every option and exit code, for people, CI and coding agents.
 ---
 
-The package has a `glaze` command. It checks themes and colors without writing code: it resolves a theme in all four schemes and checks every contrast floor, resolves one color on a base, measures two colors, and finds color math written by hand.
+The `glaze` command checks themes and colors without writing code.
 
 ```bash
 npx @tenphi/glaze inspect src/theme.ts
@@ -13,10 +12,9 @@ npx @tenphi/glaze contrast '#333' '#fff'
 npx @tenphi/glaze audit src
 ```
 
-- **Run it by the full package name.** Outside a project with Glaze installed, `npx glaze` installs the unrelated [`glaze`](https://www.npmjs.com/package/glaze) package. In a project with Glaze installed, package scripts can call `glaze` directly.
-- **Help.** `glaze --help` lists the commands. `glaze <command> --help` prints a command's options.
-- **Coding agents** run the same commands as the harness tools `glaze:inspect`, `glaze:color`, `glaze:contrast` and `glaze:audit`, through [harnesspm](https://www.npmjs.com/package/@harnesspm/cli) 0.24.0 or later. The output and exit codes are the same.
-- **To build your own tool**, use the [measuring module](./utilities.md#measuring-module) the commands measure with.
+- **Use the full package name with `npx`.** `npx glaze` installs an unrelated package. In package scripts of a project with Glaze, `glaze` works.
+- **Coding agents** have the same commands as the harness tools `glaze:inspect`, `glaze:color`, `glaze:contrast` and `glaze:audit`.
+- **Your own tool** can use the [measuring module](./utilities.md#measuring-module).
 
 ## Exit codes
 
@@ -75,7 +73,7 @@ Exits with 1 when a floor is missed in any scheme, among the colors shown. A fil
 glaze color <color or inline JSON> [--base <color>] [--backdrop <color>] [--contrast <floor, such as AA, 4.5 or apca:content>] [--format hex|okhsl|okhst|rgb|hsl|oklch] [--json]
 ```
 
-Resolves one color without a theme, as `glaze.color()` resolves it: its value, hue, saturation and tone in each scheme, and its contrast on a base.
+Resolves one color without a theme, as `glaze.color()` does: its value, hue, saturation and tone in each scheme, and its contrast on a base.
 
 The color is a value, or inline JSON: a value with overrides, such as `'{"from":"#2563eb","tone":40}'`, or a structured color, such as `'{"hue":250,"saturation":80,"tone":45}'`.
 

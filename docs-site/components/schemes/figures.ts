@@ -1,7 +1,5 @@
 /**
- * What `WindowMap` builds from its props. The figure uses it, and so does its
- * Markdown form (`../markdown.ts`), so the site and the shipped docs print the
- * same values.
+ * What `WindowMap` builds from its props.
  */
 
 import type {
