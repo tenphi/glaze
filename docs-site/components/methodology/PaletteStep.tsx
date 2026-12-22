@@ -1,12 +1,12 @@
 /**
  * One step of "Designing a palette": the tokens that step adds, each drawn in
- * the context it is used in (text on its base, a border around a box, a state
- * layer over its fill, a card casting its shadow), followed by the product UI
+ * the context it is used in (text on its base, a label on its fill, a layer
+ * over its surface, a box casting its shadow), followed by the product UI
  * built from the whole palette so far.
  *
- * Value lines are measured from the resolved theme: tone, opacity, the APCA
- * Lc a foreground reaches against its base, and the tone step a shadow or
- * glow lands once composited.
+ * Value lines are measured from the resolved theme: tone, opacity, the WCAG
+ * ratio a color has against what it sits on, and the tone step a shadow lands
+ * once composited.
  */
 
 import type { ReactNode } from 'react';
@@ -16,12 +16,13 @@ import SchemeValue from '../SchemeValue';
 import {
   SCHEMES,
   SCHEME_LABELS,
-  apcaLc,
+  borderIn,
   fmt,
   paint,
   resolveDemo,
   toneOf,
   variantOf,
+  wcagContrast,
 } from '../glaze-docs';
 import type {
   ResolvedDemo,
@@ -43,29 +44,18 @@ import {
 import type { ColorDef, ResolvedColorVariant } from '../../../src/index.ts';
 import { PreviewUi } from './PalettePreview';
 import {
+  BRAND_HUE,
   KIND,
-  PURPLE_HUE,
+  LABEL,
   SEED_SATURATION,
   STEPS,
-  STEP_EXTRAS,
-  stepColors,
+  colorsUpTo,
 } from './palette';
 import type { Kind, StepId } from './palette';
-
-const SAMPLE: Record<string, string> = {
-  'code-comment': '// draft',
-  'code-keyword': 'const',
-  'code-string': "'Q3'",
-};
 
 const Glyph = tasty({
   as: 'span',
   styles: { position: 'relative', preset: 'h5', margin: '0' },
-});
-
-const CodeGlyph = tasty({
-  as: 'span',
-  styles: { position: 'relative', preset: 'code', fontWeight: 600 },
 });
 
 const Dot = tasty({
@@ -126,21 +116,9 @@ const Cell = tasty({
   styles: { display: 'grid', gap: '1.5x', alignContent: 'start' },
 });
 
-function kindOf(name: string, def: ColorDef): Kind {
-  if ('type' in def && (def.type === 'shadow' || def.type === 'glow')) {
-    return def.fg ? 'cast' : 'layer';
-  }
-  if ('type' in def && def.type === 'mix') {
-    return def.blend === 'transparent' ? 'layer' : 'fill';
-  }
-  if ('opacity' in def && def.opacity !== undefined && def.opacity < 1) {
-    return 'layer';
-  }
-  return KIND[name] ?? 'fill';
-}
-
-/** The color a token is drawn on (its base, or the surface it overlays). */
-function groundOf(def: ColorDef): string | undefined {
+/** The color a token is measured against: what it sits on, or its label. */
+function groundOf(def: ColorDef, kind: Kind): string | undefined {
+  if (kind === 'label') return LABEL;
   if ('type' in def && (def.type === 'shadow' || def.type === 'glow')) {
     return def.bg;
   }
@@ -203,22 +181,19 @@ function valueLine(
   scheme: Scheme,
 ): string {
   const v = variantOf(demo.resolved, name, scheme);
-  const groundName = groundOf(def);
+  const groundName = groundOf(def, kind);
   const ground = groundName
     ? variantOf(demo.resolved, groundName, scheme)
     : undefined;
   const tone = `tone${NBSP}${fmt(toneOf(v), 1)}`;
-  const lc = (text: ResolvedColorVariant, bg: ResolvedColorVariant) =>
-    `Lc${NBSP}${fmt(apcaLc(text, bg), 1)}`;
+  const ratio = ground ? `${fmt(wcagContrast(v, ground), 2)}:1` : '';
   switch (kind) {
     case 'text':
     case 'icon':
     case 'border':
     case 'ring':
-      return ground ? line(tone, lc(v, ground)) : tone;
     case 'label':
-      // The base is the label here: measure it as text on this fill.
-      return ground ? line(tone, lc(ground, v)) : tone;
+      return ground ? line(tone, ratio) : tone;
     case 'cast':
     case 'layer': {
       const alpha = `α${NBSP}${fmt(v.alpha, 3)}`;
@@ -231,7 +206,7 @@ function valueLine(
       return 'type' in def ? alpha : line(tone, alpha);
     }
     default:
-      return tone;
+      return ground ? line(tone, ratio) : tone;
   }
 }
 
@@ -244,21 +219,19 @@ function Swatch(props: {
   row: boolean;
 }) {
   const { demo, name, def, scheme } = props;
-  const kind = kindOf(name, def);
+  const kind = KIND[name] ?? 'fill';
   const c = (n: string) => paint(demo.colors[n], scheme);
-  const ground = groundOf(def) ?? 'surface';
+  const ground = groundOf(def, kind) ?? 'surface';
 
   let block: ReactNode;
   switch (kind) {
-    case 'text': {
-      const G = SAMPLE[name] ? CodeGlyph : Glyph;
+    case 'text':
       block = (
         <ChipBlock styles={{ fill: c(ground) }}>
-          <G styles={{ color: c(name) }}>{SAMPLE[name] ?? 'Aa'}</G>
+          <Glyph styles={{ color: c(name) }}>Aa</Glyph>
         </ChipBlock>
       );
       break;
-    }
     case 'label':
       block = (
         <ChipBlock styles={{ fill: c(name) }}>
@@ -276,7 +249,7 @@ function Swatch(props: {
     case 'border':
       block = (
         <ChipBlock styles={{ fill: c(ground), placeItems: 'center' }}>
-          <Frame styles={{ border: '1bw solid', borderColor: c(name) }} />
+          <Frame styles={{ border: borderIn(demo.colors[name], scheme) }} />
         </ChipBlock>
       );
       break;
@@ -333,10 +306,6 @@ function Swatch(props: {
 export interface PaletteStepProps {
   /** The walkthrough step to show. */
   step: StepId;
-  /** Tokens to show, in order. Default: the ones this step adds. */
-  show?: string[];
-  /** Swap in an alternative definition from `palette.ts`. */
-  extra?: keyof typeof STEP_EXTRAS;
   /** Compare pinned schemes side by side instead of following the reader. */
   schemes?: Scheme[];
   /** Also render the product UI built so far. Default `true`. */
@@ -345,13 +314,11 @@ export interface PaletteStepProps {
 }
 
 export default function PaletteStep(props: PaletteStepProps) {
-  const colors = stepColors(props.step, props.extra);
   const demo = resolveDemo({
-    hue: PURPLE_HUE,
+    hue: BRAND_HUE,
     saturation: SEED_SATURATION,
-    colors,
+    colors: colorsUpTo(props.step),
   });
-  const names = props.show ?? Object.keys(STEPS[props.step]);
   const preview = props.preview ?? true;
 
   const body = (scheme: SchemeChoice) => {
@@ -360,12 +327,12 @@ export default function PaletteStep(props: PaletteStepProps) {
     return (
       <>
         <SwatchGrid>
-          {names.map((name) => (
+          {Object.entries(STEPS[props.step]).map(([name, def]) => (
             <Swatch
               key={name}
               demo={demo}
               name={name}
-              def={colors[name]}
+              def={def}
               scheme={scheme}
               row={row}
             />

@@ -1,7 +1,5 @@
 /**
- * The themes the shadow and glow figures build from their props. Each figure
- * resolves its theme here, and its Markdown form (`../markdown.ts`) measures
- * the same one, so the site and the shipped docs print the same values.
+ * The themes the shadow and glow figures build from their props.
  */
 
 import type { ColorMap, LightingTuning } from '../../../src/index.ts';

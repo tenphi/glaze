@@ -46,7 +46,13 @@ export default defineDocsConfig({
         file: 'docs-site/index.mdx',
         route: '/',
       },
-      { id: 'docs', glob: 'docs/**/*.{md,mdx}', base: 'docs' },
+      {
+        id: 'docs',
+        glob: 'docs/**/*.{md,mdx}',
+        base: 'docs',
+        // Task pages for coding agents: they ship in the package only.
+        exclude: ['docs/agent/**'],
+      },
     ],
   },
   navigation: {

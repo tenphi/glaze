@@ -174,8 +174,7 @@ export default function LevelStrip(props: LevelStripProps) {
                     <Tile
                       styles={{
                         fill: c(roles.surface),
-                        border: '1bw solid',
-                        borderColor: c(roles.border),
+                        border: `1bw solid ${c(roles.border)}`,
                       }}
                     >
                       <Sample styles={{ color: c(roles.text) }}>Aa</Sample>

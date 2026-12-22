@@ -9,7 +9,7 @@
 import { tasty } from '@tenphi/cookbook/styling';
 import { UI_DEMO, UI_ROLES } from './demo-themes';
 import type { UiRoles } from './demo-themes';
-import { SCHEMES, paint, resolveDemo } from './glaze-docs';
+import { SCHEMES, borderIn, paint, resolveDemo } from './glaze-docs';
 import type {
   DemoTheme,
   ResolvedDemo,
@@ -100,8 +100,7 @@ export default function UiPreview(props: UiPreviewProps) {
       <Card
         styles={{
           fill: c(roles.card),
-          border: '1bw solid',
-          borderColor: c(roles.border),
+          border: borderIn(demo.colors[roles.border], scheme),
           ...(roles.shadow && demo.colors[roles.shadow]
             ? { shadow: paint(boxShadow(demo.colors[roles.shadow]), scheme) }
             : {}),

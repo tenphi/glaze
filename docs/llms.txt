@@ -1,0 +1,42 @@
+# @tenphi/glaze
+
+- **A new palette, a design system, or a rewrite of one**: read [Build a palette](agent/palette.md) in full first. It has the method, the palette, which color goes where, and how to check it.
+- **One color**: read [color rules](agent/colors.md), then the page of the task below. Follow links if blocked.
+
+## Define
+
+- [Buttons and disabled states](agent/buttons.md)
+- [Shadows](agent/shadows.md)
+- [Hover, selected and tinted layers](agent/layers.md)
+- [Exact brand color](agent/brand.md)
+- [Status themes](agent/status.md)
+- [Charts, code, field borders, second brand, text on several surfaces](agent/more-colors.md)
+- [An area that is always dark](agent/dark-area.md)
+
+## Adapt
+
+- [Dark mode](agent/dark.md)
+- [High contrast](agent/contrast.md)
+
+## Export
+
+- [CSS variables](agent/css.md)
+- [Tailwind](agent/tailwind.md)
+- [Tasty](agent/tasty.md)
+- [JavaScript values, design tokens](agent/data.md)
+- [Names for several themes](agent/names.md)
+- [Change the hue in CSS](agent/rehue.md)
+
+## At runtime
+
+- [Colors users pick](agent/runtime.md)
+- [Measure and format](agent/measure.md)
+- [Save and restore a theme](agent/snapshots.md)
+
+## Check
+
+- [Missed floors and warnings](agent/fix.md)
+- [Commands](agent/tools.md)
+- [Upgrade Glaze](agent/upgrade.md)
+
+[Full reference](agent/reference.md)

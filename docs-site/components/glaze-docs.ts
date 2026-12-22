@@ -135,6 +135,16 @@ export function paint(
 }
 
 /**
+ * A 1px border in a demo color, as one `border` value. `border` without a
+ * color takes the site's, and can win over a separate `borderColor`.
+ */
+export function borderIn(c: SchemeColors, scheme: SchemeChoice) {
+  const out = {} as SchemeColors;
+  for (const s of SCHEMES) out[s] = `1bw solid ${c[s]}`;
+  return paint(out, scheme);
+}
+
+/**
  * Tasty `hide` map that shows an element only in `scheme` — for captions and
  * measured values that differ per scheme.
  */
@@ -261,7 +271,7 @@ function isIdentifier(key: string): boolean {
 }
 
 /** Widest line the generated example source aims for. */
-const LINE_WIDTH = 64;
+const LINE_WIDTH = 76;
 
 /**
  * Serialize a plain value as a TypeScript literal (single quotes, 2 spaces).

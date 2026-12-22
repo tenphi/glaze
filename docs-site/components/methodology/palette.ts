@@ -1,261 +1,165 @@
 /**
  * The palette that "Designing a palette" (`docs/methodology.mdx`) builds, one
  * step at a time. The color maps here are the code blocks on that page, so
- * the live previews show exactly what each step defines; keep the two in
- * sync when either changes.
+ * the live previews show exactly what each step defines.
+ * `scripts/docs.test.mjs` fails when the two differ.
  */
 
 import type { ColorMap, GlazeTheme } from '../../../src/index.ts';
-import { glaze } from '../glaze-docs';
-import type { DemoTheme } from '../glaze-docs';
+import { glaze } from '../glaze-docs.ts';
 
-export const PURPLE_HUE = 280.3;
-export const SUCCESS_HUE = 156.9;
-export const DANGER_HUE = 23.1;
-export const WARNING_HUE = 84.3;
-export const NOTE_HUE = 302.3;
-
+export const BRAND_HUE = 280;
 export const SEED_SATURATION = 80;
 
 /** Steps of the walkthrough, in the order the page adds them. */
 export type StepId =
   | 'surfaces'
   | 'text'
-  | 'utility'
-  | 'chips'
-  | 'fixed'
-  | 'adaptive'
-  | 'accent-disabled'
-  | 'code'
-  | 'loading'
-  | 'shadows'
-  | 'state-layers'
-  | 'scrim'
-  | 'mixes';
+  | 'primary'
+  | 'outline'
+  | 'raised'
+  | 'disabled'
+  | 'elevation'
+  | 'accents'
+  | 'overlays';
 
 export const STEPS: Record<StepId, ColorMap> = {
   surfaces: {
-    surface: { tone: 100, saturation: 0.11 },
+    surface: { tone: 100, saturation: 0.1 },
     'surface-2': {
       base: 'surface',
-      tone: '-2',
-      saturation: 0.15,
+      tone: ['-2', '-4'],
+      saturation: 0.1,
       inherit: false,
     },
     'surface-3': {
       base: 'surface',
-      tone: '-4',
-      saturation: 0.19,
+      tone: ['-4', '-8'],
+      saturation: 0.1,
       inherit: false,
     },
   },
   text: {
     'surface-text': {
       base: 'surface',
-      tone: 2,
-      saturation: 0.475,
+      tone: '-98',
+      saturation: 0.2,
+      contrast: 'AA',
     },
     'surface-text-soft': {
       base: 'surface',
-      tone: '-1',
-      saturation: 0.375,
-      contrast: { apca: ['content', 'body'] },
+      tone: '-68',
+      saturation: 0.2,
+      contrast: 'AA',
       inherit: false,
     },
     'surface-text-soft-2': {
       base: 'surface',
-      tone: '-1',
-      saturation: 0.24,
-      contrast: { apca: ['large', 'content'] },
+      tone: '-56',
+      saturation: 0.2,
+      contrast: 'AA',
       inherit: false,
     },
     border: {
       base: 'surface',
-      tone: ['-10', '-20'],
+      tone: ['-10', '-30'],
       saturation: 0.175,
       inherit: false,
     },
   },
-  utility: {
-    placeholder: {
-      base: 'surface',
-      tone: 67,
-      saturation: 0.175,
-      inherit: false,
-    },
-    focus: {
-      base: 'surface',
-      tone: 71,
-      saturation: 0.8625,
-      inherit: false,
-    },
-    disabled: {
-      tone: 80.8,
-      saturation: 0.4,
-      inherit: false,
-    },
-  },
-  chips: {
-    'disabled-surface': {
-      base: 'surface',
-      tone: '-3',
-      saturation: 0.2,
-      inherit: false,
-    },
-    'disabled-surface-text': {
-      base: 'disabled-surface',
-      tone: '-18',
-      saturation: 0.3,
-      autoFlip: false,
-      inherit: false,
-    },
-  },
-  fixed: {
-    'surface-inverse': {
-      tone: 12,
-      saturation: 0.475,
-      mode: 'fixed',
-      inherit: false,
-    },
-    'accent-surface-text': {
-      tone: 100,
-      mode: 'fixed',
-    },
+  primary: {
+    'accent-surface-text': { tone: 100, saturation: 0, mode: 'fixed' },
     'accent-surface': {
       base: 'accent-surface-text',
-      tone: '-1',
-      contrast: { apca: ['content', 'body'] },
-      mode: 'fixed',
-    },
-    'accent-surface-2': {
-      base: 'accent-surface-text',
-      tone: '-1',
-      contrast: { apca: [65, 80] },
+      tone: '-49',
+      contrast: 'AA',
       mode: 'fixed',
     },
     'accent-surface-hover': {
-      base: 'accent-surface-text',
-      tone: '-1',
-      contrast: { apca: ['body', 'preferred'] },
+      base: 'accent-surface',
+      tone: '-4',
+      mode: 'fixed',
+    },
+    'accent-surface-pressed': {
+      base: 'accent-surface',
+      tone: '-8',
       mode: 'fixed',
     },
   },
-  adaptive: {
-    'accent-text': {
+  outline: {
+    hover: {
+      type: 'mix',
       base: 'surface',
-      tone: '-1',
-      saturation: 1,
-      contrast: { apca: ['content', 'body'] },
-    },
-    'accent-text-soft': {
-      base: 'surface',
-      tone: '-1',
-      saturation: 1,
-      contrast: { apca: ['large', 'content'] },
-    },
-    'accent-icon': {
-      base: 'surface',
-      tone: '-1',
-      saturation: 0.9375,
-      contrast: { apca: ['non-text', 'large'] },
-    },
-  },
-  'accent-disabled': {
-    'accent-disabled-surface': {
-      base: 'surface',
-      tone: '+3',
-      saturation: 0.5,
-    },
-    'accent-disabled-surface-text': {
-      base: 'accent-disabled-surface',
-      tone: '-18',
-      saturation: 0.4,
-      autoFlip: false,
-    },
-  },
-  code: {
-    'code-comment': {
-      base: 'surface',
-      hue: 280,
-      saturation: 0.1,
-      tone: '-1',
-      contrast: { apca: ['large', 'content'] },
+      target: 'surface-text',
+      value: 4,
+      blend: 'transparent',
       inherit: false,
     },
-    'code-keyword': {
+    pressed: {
+      type: 'mix',
       base: 'surface',
-      hue: 348,
-      saturation: 1,
-      tone: '-1',
-      contrast: { apca: ['content', 'body'] },
-      inherit: false,
-    },
-    'code-string': {
-      base: 'surface',
-      hue: SUCCESS_HUE,
-      saturation: 1,
-      tone: '-1',
-      contrast: { apca: ['large', 'content'] },
+      target: 'surface-text',
+      value: 9,
+      blend: 'transparent',
       inherit: false,
     },
   },
-  loading: {
-    'loading-face-1': {
-      base: 'surface',
-      tone: 98,
-      saturation: 0.3,
-      inherit: false,
-    },
-    'loading-face-2': {
-      base: 'surface',
-      tone: 91,
-      saturation: 0.62,
-      inherit: false,
-    },
-    'loading-face-3': {
-      base: 'surface',
-      tone: 79,
-      saturation: 0.66,
-      inherit: false,
-    },
-  },
-  shadows: {
+  raised: {
     'shadow-sm': {
       type: 'shadow',
-      bg: 'surface-2',
-      fg: 'surface',
-      intensity: 4,
+      bg: 'surface',
+      intensity: 6,
       inherit: false,
     },
+    'shadow-accent': {
+      type: 'shadow',
+      bg: 'surface',
+      fg: 'accent-surface',
+      intensity: 6,
+      tuning: { objectInfluence: 1 },
+      inherit: false,
+    },
+  },
+  disabled: {
+    'disabled-text': {
+      base: 'surface',
+      tone: ['-23', '-28'],
+      saturation: 0.1,
+    },
+    'disabled-surface': { base: 'surface', tone: '-3.5', saturation: 0.1 },
+    'disabled-fill': {
+      base: 'surface',
+      tone: ['-9', '-13'],
+      saturation: 0.1,
+    },
+  },
+  elevation: {
     'shadow-md': {
       type: 'shadow',
-      bg: 'surface-2',
-      fg: 'surface',
-      intensity: [8, 14],
+      bg: 'surface',
+      intensity: 9,
       inherit: false,
     },
     'shadow-lg': {
       type: 'shadow',
-      bg: 'surface-2',
-      fg: 'surface',
-      intensity: [12, 20],
+      bg: 'surface',
+      intensity: 12,
       inherit: false,
     },
   },
-  'state-layers': {
-    'surface-hover': { type: 'shadow', bg: 'surface', intensity: 3 },
-    'accent-surface-pressed': {
-      type: 'shadow',
-      bg: 'accent-surface',
-      intensity: [6, 10],
-    },
-    'accent-surface-highlight': {
-      type: 'glow',
-      bg: 'accent-surface',
-      intensity: 5,
+  accents: {
+    'accent-text': { base: 'surface', tone: '-49', contrast: 'AA' },
+    'accent-icon': { base: 'surface', tone: '-40', contrast: 3 },
+    focus: { base: 'surface', tone: '-40', contrast: 3, inherit: false },
+    selected: {
+      type: 'mix',
+      base: 'surface',
+      target: 'accent-surface',
+      value: [12, 20],
+      blend: 'transparent',
     },
   },
-  scrim: {
+  overlays: {
     scrim: {
       tone: 0,
       saturation: 0,
@@ -263,20 +167,11 @@ export const STEPS: Record<StepId, ColorMap> = {
       opacity: 0.5,
       inherit: false,
     },
-  },
-  mixes: {
-    hover: {
-      type: 'mix',
-      base: 'surface',
-      target: 'accent-surface',
-      value: 8,
-      blend: 'transparent',
-    },
-    tint: {
-      type: 'mix',
-      base: 'surface',
-      target: 'accent-surface',
-      value: 20,
+    'surface-inverse': {
+      tone: 12,
+      saturation: 0.2,
+      mode: 'fixed',
+      inherit: false,
     },
   },
 };
@@ -292,59 +187,42 @@ export type Kind =
   | 'layer'
   | 'cast';
 
-/** Foregrounds and other non-fill tokens, by name. Everything else is a fill. */
+/** Tokens drawn in the context they are used in. Everything else is a fill. */
 export const KIND: Record<string, Kind> = {
   'surface-text': 'text',
   'surface-text-soft': 'text',
   'surface-text-soft-2': 'text',
   border: 'border',
-  placeholder: 'text',
-  focus: 'ring',
-  disabled: 'text',
-  'disabled-surface-text': 'text',
   'accent-surface': 'label',
-  'accent-surface-2': 'label',
   'accent-surface-hover': 'label',
+  'accent-surface-pressed': 'label',
+  hover: 'layer',
+  pressed: 'layer',
+  'disabled-text': 'text',
+  'shadow-sm': 'cast',
+  'shadow-md': 'cast',
+  'shadow-lg': 'cast',
+  'shadow-accent': 'cast',
   'accent-text': 'text',
-  'accent-text-soft': 'text',
   'accent-icon': 'icon',
-  'accent-disabled-surface-text': 'text',
-  'code-comment': 'text',
-  'code-keyword': 'text',
-  'code-string': 'text',
+  focus: 'ring',
+  selected: 'layer',
+  scrim: 'layer',
 };
+
+/** The label every `label` swatch carries. */
+export const LABEL = 'accent-surface-text';
 
 export const STEP_ORDER = Object.keys(STEPS) as StepId[];
 
-/** The contrast-floored alternative for the disabled chip label. */
-export const DISABLED_TEXT_WITH_FLOOR: ColorMap = {
-  'disabled-surface-text': {
-    base: 'disabled-surface',
-    tone: '+1',
-    saturation: 0.3,
-    contrast: { apca: 'non-text' },
-    inherit: false,
-  },
-};
-
-/** Alternative definitions a `PaletteStep` can swap in with `extra`. */
-export const STEP_EXTRAS: Record<'disabled-floor', ColorMap> = {
-  'disabled-floor': DISABLED_TEXT_WITH_FLOOR,
-};
+/** The step the finished palette ends with. */
+export const LAST_STEP: StepId = 'overlays';
 
 /** The root override that tints each status theme's surface. */
-export const TINTED_SURFACE_OVERRIDE: ColorMap = {
-  surface: { tone: 96, saturation: 0.8 },
-};
+export const TINTED: ColorMap = { surface: { tone: 96, saturation: 0.8 } };
 
-/** Status themes the page extends from the default theme. */
-export const STATUS_THEMES: { name: string; hue?: number }[] = [
-  { name: 'primary' },
-  { name: 'success', hue: SUCCESS_HUE },
-  { name: 'danger', hue: DANGER_HUE },
-  { name: 'warning', hue: WARNING_HUE },
-  { name: 'note', hue: NOTE_HUE },
-];
+/** Status themes the page extends from the default theme, by hue. */
+export const STATUS_HUES = { success: 157, danger: 23, warning: 84 };
 
 /** Every color defined up to and including `step`. */
 export function colorsUpTo(step: StepId): ColorMap {
@@ -356,39 +234,18 @@ export function colorsUpTo(step: StepId): ColorMap {
   return out;
 }
 
-/** The default theme as it stands after `step`. */
-export function defaultThemeAt(step: StepId): DemoTheme {
-  return {
-    hue: PURPLE_HUE,
-    saturation: SEED_SATURATION,
-    colors: colorsUpTo(step),
-  };
-}
-
-/** What a `PaletteStep` resolves: every color up to `step`, plus `extra`. */
-export function stepColors(
-  step: StepId,
-  extra?: keyof typeof STEP_EXTRAS,
-): ColorMap {
-  return { ...colorsUpTo(step), ...(extra ? STEP_EXTRAS[extra] : {}) };
-}
-
 /**
  * The palette the page ends with: the default theme with every step, then
  * each status theme extended from it, with its surface tinted.
  */
 export function paletteThemes(): [string, GlazeTheme][] {
-  const defaultTheme = glaze(PURPLE_HUE, SEED_SATURATION);
-  defaultTheme.colors(colorsUpTo('mixes'));
-  const themes: [string, GlazeTheme][] = [['default', defaultTheme]];
-  for (const status of STATUS_THEMES) {
-    themes.push([
-      status.name,
-      defaultTheme.extend({
-        ...(status.hue !== undefined ? { hue: status.hue } : {}),
-        colors: TINTED_SURFACE_OVERRIDE,
-      }),
-    ]);
-  }
-  return themes;
+  const theme = glaze(BRAND_HUE, SEED_SATURATION);
+  theme.colors(colorsUpTo(LAST_STEP));
+  return [
+    ['default', theme],
+    ...Object.entries(STATUS_HUES).map(([name, hue]): [string, GlazeTheme] => [
+      name,
+      theme.extend({ hue, colors: TINTED }),
+    ]),
+  ];
 }

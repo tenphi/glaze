@@ -1,6 +1,7 @@
 /**
  * The status themes "Designing a palette" extends from its default theme,
- * each rendered as a small notice painted only with that theme's own tokens.
+ * each rendered as a small notice painted with that theme's own tokens. Only
+ * the button shadow comes from the default theme.
  * The label line counts the tokens each theme carries, so the effect of
  * `inherit: false` is visible: siblings carry only the inherited subset.
  */
@@ -10,7 +11,9 @@ import { tasty } from '@tenphi/cookbook/styling';
 import { Eyebrow, Figure } from '../primitives';
 import { SCHEME_LABELS, paint } from '../glaze-docs';
 import type { Scheme, SchemeChoice, SchemeColors } from '../glaze-docs';
+import { PrimaryButton } from './PalettePreview';
 import { paletteThemes } from './palette';
+import type { GlazeTheme } from '../../../src/index.ts';
 
 const List = tasty({ styles: { display: 'grid', gap: '1.5x' } });
 
@@ -45,16 +48,6 @@ const Link = tasty({
   as: 'span',
   styles: { preset: 'small', fontWeight: 600, textDecoration: 'underline' },
 });
-const Button = tasty({
-  as: 'span',
-  styles: {
-    display: 'inline-grid',
-    padding: '0.5x 1.25x',
-    radius: '1r',
-    preset: 'small',
-    fontWeight: 600,
-  },
-});
 /**
  * The notice's buttons. They wrap as one group, so a narrow notice moves both
  * to the next line together, still at the right edge.
@@ -83,14 +76,19 @@ interface Entry {
 }
 
 function buildEntries(): Entry[] {
-  return paletteThemes().map(([name, theme]) => ({
+  const themes = paletteThemes();
+  const colorsOf = (theme: GlazeTheme) =>
+    theme.json({
+      format: 'rgb',
+      modes: { dark: true, highContrast: true },
+    }) as Record<string, SchemeColors>;
+  // A shadow falls on the page, so every theme casts the default theme's.
+  const shadow = colorsOf(themes[0][1])['shadow-accent'];
+  return themes.map(([name, theme]) => ({
     name,
     prefix: name === 'default' ? '' : `${name}-`,
     count: theme.list().length,
-    colors: theme.json({
-      format: 'rgb',
-      modes: { dark: true, highContrast: true },
-    }) as Record<string, SchemeColors>,
+    colors: { ...colorsOf(theme), 'shadow-accent': shadow },
   }));
 }
 
@@ -112,22 +110,16 @@ function Notices(props: { entries: Entry[]; scheme: SchemeChoice }) {
               </Strong>
               <Link styles={{ color: c('accent-text') }}>View logs</Link>
               <Actions>
-                <Button
-                  styles={{
-                    fill: c('accent-disabled-surface'),
-                    color: c('accent-disabled-surface-text'),
-                  }}
+                <PrimaryButton
+                  colors={e.colors}
+                  scheme={props.scheme}
+                  state="disabled"
                 >
                   Undo
-                </Button>
-                <Button
-                  styles={{
-                    fill: c('accent-surface'),
-                    color: c('accent-surface-text'),
-                  }}
-                >
+                </PrimaryButton>
+                <PrimaryButton colors={e.colors} scheme={props.scheme}>
                   Retry
-                </Button>
+                </PrimaryButton>
               </Actions>
             </Notice>
           </Item>
