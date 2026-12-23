@@ -1,5 +1,11 @@
 # @tenphi/glaze
 
+## 3.6.0
+
+### Minor Changes
+
+- [#150](https://github.com/tenphi/glaze/pull/150) [`e3de0af`](https://github.com/tenphi/glaze/commit/e3de0afddeccc66d9bfd5747eff47986848102de) Thanks [@tenphi](https://github.com/tenphi)! - `tasty()` and `token()` write the default state as `_` instead of `''`, as Tasty 4 does. Tokens passed to Tasty's `configure()` keep their colors. Code that reads `['']` needs `._`, and in Tasty 3 a Glaze color that overrides a base style needs the `''` key: see the 3.6 notes in the migration guide.
+
 ## 3.5.3
 
 ### Patch Changes
