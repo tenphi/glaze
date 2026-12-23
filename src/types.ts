@@ -1243,7 +1243,7 @@ export interface GlazeColorToken {
   token(options?: GlazeTokenOptions): Record<string, string>;
   /**
    * Export as a tasty style-to-state binding (no color name key).
-   * Uses `#name` keys and state aliases (`''`, `'@media(prefers-color-scheme: dark)'`, etc.).
+   * Uses `#name` keys and state aliases (`_`, `'@media(prefers-color-scheme: dark)'`, etc.).
    * @see https://tasty.style/docs
    */
   tasty(options?: GlazeTokenOptions): Record<string, string>;
@@ -1455,7 +1455,7 @@ export interface GlazeTheme {
 
   /**
    * Export as tasty style-to-state bindings.
-   * Uses `#name` color token keys and state aliases (`''`, `'@media(prefers-color-scheme: dark)'`, etc.).
+   * Uses `#name` color token keys and state aliases (`_`, `'@media(prefers-color-scheme: dark)'`, etc.).
    * Spread into component styles or register as a recipe via `configure({ recipes })`.
    * With `modes.hdr`, a glow's HDR value follows each SDR key that has one,
    * under `states.hdr` (`'@media(dynamic-range: high)'`) combined with it.
@@ -1983,7 +1983,7 @@ export interface GlazePalette {
 
   /**
    * Export all themes as tasty style-to-state bindings.
-   * Uses `#name` color token keys and state aliases (`''`, `'@media(prefers-color-scheme: dark)'`, etc.).
+   * Uses `#name` color token keys and state aliases (`_`, `'@media(prefers-color-scheme: dark)'`, etc.).
    * Prefix defaults to `true`. Inherits the palette-level `primary`.
    * @see https://tasty.style/docs
    */

@@ -29,6 +29,20 @@ For warnings, see [Warnings](./reference/configuration.md#warnings).
 
 Save `theme.json({ format: 'hex', modes: { highContrast: true } })` before you update, and compare it after.
 
+### 3.6 — `_` for the default state in `tasty()`
+
+Tasty 4 writes the default state as `_`, so Glaze does too: `{ _: …, '@dark': … }`, was `{ '': …, '@dark': … }`. This is the output of `tasty()`, and of `token()` of a single color.
+
+- **`configure({ tokens: theme.tasty() })` needs no change.** Tasty 2.7 and later paint the same colors.
+- **Code that reads a value** needs the new key: `theme.tasty()['#surface']._`.
+- **In Tasty 3, a Glaze color that overrides a base style needs the old key.** Otherwise the default state keeps the color of the base:
+
+```ts
+const { _: value, ...states } = token.tasty();
+
+const Badge = tasty(Card, { styles: { fill: { '': value, ...states } } });
+```
+
 ### 3.4 — shadow and glow steps in lighting tone
 
 `intensity` is now measured on a scale made for shadows, so a step looks alike in light and dark. The same number gives more opacity on light surfaces and less on dark ones: 6 tones went from 0.081 to 0.101 on white, and from 0.477 to 0.303 on a nearly black surface.

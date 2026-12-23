@@ -131,7 +131,7 @@ For APCA, a token is the text and its base is the background. Set `role: 'surfac
 | `token.resolve()` | The four variants, as [`ResolvedColor`](./theme.md#themeresolve) |
 | `token.css({ name })` | Declarations per scheme: `--brand-color: …;`. Always all four |
 | `token.json()` | `{ light, dark, lightContrast?, darkContrast? }` |
-| `token.tasty()`, `token.token()` | A Tasty state map: `{ '': …, '<dark state>': … }` |
+| `token.tasty()`, `token.token()` | A Tasty state map: `{ _: …, '<dark state>': … }` |
 | `token.tailwind({ name })` | An `@theme` block for `--color-<name>`, with overrides |
 | `token.dtcg()`, `token.dtcgResolver({ name })` | Design tokens |
 | `token.export(override?)` | A snapshot |

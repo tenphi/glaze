@@ -21,7 +21,7 @@
  * `splitHue`.
  * Without it every shape is byte-identical to SDR. Each shape carries it the
  * way its consumer composes values:
- * - Tasty: a sparse `hdr` state key after each SDR key that has one (`''`,
+ * - Tasty: a sparse `hdr` state key after each SDR key that has one (`_`,
  *   hdr, dark, dark & hdr, hc, hc & hdr, dark & hc, dark & hc & hdr). Tasty
  *   gives later keys priority, so a dark key still beats the light HDR one.
  * - `json()`: sparse `lightHdr` / `darkHdr` / … keys per color.
@@ -324,6 +324,13 @@ export interface TastyStates {
   hdr?: string;
 }
 
+/**
+ * The state of a Tasty map that applies when no other does. Tasty 4 reads `_`
+ * as that default. Tasty 3 reads it as a value under every other state, which
+ * paints the same colors.
+ */
+const DEFAULT_STATE = '_';
+
 export function buildTokenMap(
   resolved: Map<string, ResolvedColor>,
   prefix: string,
@@ -342,7 +349,7 @@ export function buildTokenMap(
   if (huePlans !== undefined && channelCtx !== undefined) {
     const hueDecls = buildHueDeclarations(resolved, channelCtx);
     for (const decl of hueDecls.light) {
-      tokens[`$${decl.prop.slice(2)}`] = { '': decl.value };
+      tokens[`$${decl.prop.slice(2)}`] = { [DEFAULT_STATE]: decl.value };
     }
     // Hue vars must not outlive the modes gate the color values respect.
     if (modes.dark) {
@@ -375,7 +382,7 @@ export function buildTokenMap(
 /**
  * One color's Tasty state map. With `modes.hdr`, each SDR key whose variant
  * has an HDR value is followed by its `hdr` key (`states.hdr` alone after
- * `''`, `<key> & <hdr>` after the others), so the order is `''`, hdr, dark,
+ * `_`, `<key> & <hdr>` after the others), so the order is `_`, hdr, dark,
  * dark & hdr, hc, hc & hdr, dark & hc, dark & hc & hdr — only the HDR keys
  * that exist. Tasty gives later keys priority, so in a dark HDR context the
  * dark key (or its own HDR key) still beats the light HDR one.
@@ -393,12 +400,12 @@ function buildTokenEntry(
     entry[key] = formatColorValue(v, format, pastel, huePlan);
     if (modes.hdr && v.hdr !== undefined) {
       const hdrState = states.hdr ?? getConfig().states.hdr;
-      entry[key === '' ? hdrState : `${key} & ${hdrState}`] =
+      entry[key === DEFAULT_STATE ? hdrState : `${key} & ${hdrState}`] =
         formatHdrVariant(v)!;
     }
   };
 
-  add('', color.light);
+  add(DEFAULT_STATE, color.light);
   if (modes.dark) {
     add(states.dark, color.dark);
   }

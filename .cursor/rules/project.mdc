@@ -88,6 +88,6 @@ src/
 
 ## Export Formats
 
-- Token format: `{ '#color-name': { '': '...', '@dark': '...' } }`
+- Token format: `{ '#color-name': { _: '...', '@dark': '...' } }`
 - JSON format: `{ colorName: { light: '...', dark: '...' } }`
 - Prefix support and mode control available

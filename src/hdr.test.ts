@@ -1324,7 +1324,7 @@ describe('HDR exporters', () => {
     it('follows each SDR key with its HDR key, only where one exists', () => {
       const tokens = exportTheme().tasty(HDR_MODES);
       expect(tokens['#surface-glow']).toEqual({
-        '': 'oklch(1 0 0 / 0)',
+        _: 'oklch(1 0 0 / 0)',
         [HDR]: WHITE_12,
         [DARK]: 'oklch(1 0 0 / 0.0979)',
         [HC]: 'oklch(1 0 0 / 0)',
@@ -1332,7 +1332,7 @@ describe('HDR exporters', () => {
         [`${DARK} & ${HC}`]: 'oklch(1 0 0 / 0.1124)',
       });
       expect(Object.keys(tokens['#surface-glow'])).toEqual([
-        '',
+        '_',
         HDR,
         DARK,
         HC,
@@ -1340,7 +1340,7 @@ describe('HDR exporters', () => {
         `${DARK} & ${HC}`,
       ]);
       expect(Object.keys(tokens['#near-glow'])).toEqual([
-        '',
+        '_',
         HDR,
         DARK,
         `${DARK} & ${HDR}`,
@@ -1350,7 +1350,7 @@ describe('HDR exporters', () => {
         `${DARK} & ${HC} & ${HDR}`,
       ]);
       expect(Object.keys(tokens['#ink-glow'])).toEqual([
-        '',
+        '_',
         DARK,
         `${DARK} & ${HDR}`,
         HC,
@@ -1358,7 +1358,7 @@ describe('HDR exporters', () => {
         `${DARK} & ${HC} & ${HDR}`,
       ]);
       expect(Object.keys(tokens['#paper-glow'])).toEqual([
-        '',
+        '_',
         DARK,
         HC,
         `${HC} & ${HDR}`,
@@ -1373,21 +1373,21 @@ describe('HDR exporters', () => {
     it('gates the HDR keys by the other modes', () => {
       const theme = exportTheme();
       expect(theme.tasty({ modes: { hdr: true } })['#near-glow']).toEqual({
-        '': 'oklch(1 0 0)',
+        _: 'oklch(1 0 0)',
         [HDR]: NEAR_12,
         [DARK]: 'oklch(1 0 0)',
         [`${DARK} & ${HDR}`]: NEAR_12,
       });
       expect(
         theme.tasty({ modes: { dark: false, hdr: true } })['#ink-glow'],
-      ).toEqual({ '': 'oklch(1 0 0 / 0.0925)' });
+      ).toEqual({ _: 'oklch(1 0 0 / 0.0925)' });
       const paper = theme.resolve().get('paper-glow')!.lightContrast;
       expect(
         theme.tasty({ modes: { dark: false, highContrast: true, hdr: true } })[
           '#paper-glow'
         ],
       ).toEqual({
-        '': 'oklch(1 0 0 / 0.9855)',
+        _: 'oklch(1 0 0 / 0.9855)',
         [HC]: glaze.format(paper),
         [`${HC} & ${HDR}`]: glaze.formatHdr(paper),
       });
@@ -1417,11 +1417,16 @@ describe('HDR exporters', () => {
               ? 'lightContrast'
               : 'light';
           for (const [name, color] of resolved) {
-            // Tasty's rules never overlap, so exactly one value applies:
-            // later keys win, and a dark key beats the light HDR one.
-            expect(values[`--${name}-color`]).toEqual([
+            // The last rule paints: later keys win, and a dark key beats
+            // the light HDR one. Under it is at most the `_` value, which
+            // Tasty 3 applies in every context.
+            const applied = values[`--${name}-color`];
+            expect(applied.at(-1)).toBe(
               valueOf(color[scheme], env.hdr && modes.hdr),
-            ]);
+            );
+            expect(applied.slice(0, -1)).toEqual(
+              applied.length > 1 ? [valueOf(color.light, false)] : [],
+            );
             checked++;
           }
         }
@@ -1436,7 +1441,7 @@ describe('HDR exporters', () => {
         states: { dark: '@dark', hdr: '@hdr' },
       })['#near-glow'];
       expect(Object.keys(custom)).toEqual([
-        '',
+        '_',
         '@hdr',
         '@dark',
         '@dark & @hdr',
@@ -1446,7 +1451,7 @@ describe('HDR exporters', () => {
       expect(glaze.getConfig().states.hdr).toBe('@hdr');
       expect(glaze.getConfig().modes.hdr).toBe(true);
       expect(Object.keys(theme.tasty()['#near-glow'])).toEqual([
-        '',
+        '_',
         '@hdr',
         DARK,
         `${DARK} & @hdr`,
@@ -1454,12 +1459,12 @@ describe('HDR exporters', () => {
       // A per-call mode still turns it off.
       expect(
         Object.keys(theme.tasty({ modes: { hdr: false } })['#near-glow']),
-      ).toEqual(['', DARK]);
+      ).toEqual(['_', DARK]);
 
       glaze.resetConfig();
       expect(glaze.getConfig().states.hdr).toBe(HDR);
       expect(glaze.getConfig().modes.hdr).toBe(false);
-      expect(Object.keys(theme.tasty()['#near-glow'])).toEqual(['', DARK]);
+      expect(Object.keys(theme.tasty()['#near-glow'])).toEqual(['_', DARK]);
     });
 
     it('writes HDR values as literals under splitHue', () => {
@@ -1484,7 +1489,7 @@ describe('HDR exporters', () => {
       for (const format of ['okhsl', 'okhst', 'rgb', 'hsl'] as const) {
         const tokens = exportTheme().tasty({ ...HDR_MODES, format });
         expect(tokens['#surface-glow'][HDR]).toBe(WHITE_12);
-        expect(tokens['#surface-glow']['']).toBe(glaze.format(light, format));
+        expect(tokens['#surface-glow']._).toBe(glaze.format(light, format));
       }
     });
   });

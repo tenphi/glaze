@@ -229,8 +229,8 @@ describe('glaze', () => {
       const tokensP = tokenPastel.token();
       const tokensN = tokenNormal.token();
 
-      const rgbPastel = parseHex(tokensP['']);
-      const rgbNormal = parseHex(tokensN['']);
+      const rgbPastel = parseHex(tokensP._);
+      const rgbNormal = parseHex(tokensN._);
 
       expect(rgbPastel).toBeDefined();
       expect(rgbNormal).toBeDefined();
@@ -1734,7 +1734,7 @@ describe('glaze', () => {
       theme.colors({ surface: { tone: 97 } });
       const tokens = theme.tasty();
       expect(tokens['#surface']).toBeDefined();
-      expect(tokens['#surface']['']).toMatch(/^oklch\(/);
+      expect(tokens['#surface']._).toMatch(/^oklch\(/);
       expect(
         tokens['#surface']['@media(prefers-color-scheme: dark)'],
       ).toBeDefined();
@@ -2241,7 +2241,7 @@ describe('glaze', () => {
     it('emits okhst via tasty()', () => {
       const theme = glaze(280, 80);
       theme.colors({ surface: { tone: 97 } });
-      expect(theme.tasty({ format: 'okhst' })['#surface']['']).toMatch(
+      expect(theme.tasty({ format: 'okhst' })['#surface']._).toMatch(
         /^okhst\(/,
       );
     });
@@ -2299,10 +2299,10 @@ describe('glaze', () => {
         splitHue: true,
         name: 'brand',
       });
-      expect(tokens['$brand-hue']['']).toBe('240');
-      expect(tokens['$accent-hue']['']).toBe('calc(var(--brand-hue) + 20)');
-      expect(tokens['#surface']['']).toMatch(/oklch\([^)]*var\(--brand-hue\)/);
-      expect(tokens['#accent']['']).toMatch(/oklch\([^)]*var\(--accent-hue\)/);
+      expect(tokens['$brand-hue']._).toBe('240');
+      expect(tokens['$accent-hue']._).toBe('calc(var(--brand-hue) + 20)');
+      expect(tokens['#surface']._).toMatch(/oklch\([^)]*var\(--brand-hue\)/);
+      expect(tokens['#accent']._).toMatch(/oklch\([^)]*var\(--accent-hue\)/);
     });
 
     it('throws for hsl and rgb formats', () => {
@@ -2396,7 +2396,7 @@ describe('glaze', () => {
         splitHue: true,
         name: 'brand',
       });
-      expect(tokens['$brand-hue']['']).toBe('240');
+      expect(tokens['$brand-hue']._).toBe('240');
       expect(tokens['$brand-hue']['@media(prefers-color-scheme: dark)']).toBe(
         '200',
       );
@@ -2415,7 +2415,7 @@ describe('glaze', () => {
         name: 'brand',
         modes: { dark: false },
       });
-      expect(tokens['$brand-hue']).toEqual({ '': '240' });
+      expect(tokens['$brand-hue']).toEqual({ _: '240' });
     });
 
     it('standalone css emits the dark hue for a token darkHue', () => {
@@ -2549,7 +2549,7 @@ describe('glaze', () => {
 
     it('okhst round-trips through the color parser', () => {
       const color = glaze.color('okhst(280 60% 52%)');
-      expect(color.tasty({ format: 'okhst' })['']).toBe('okhst(280 60% 52%)');
+      expect(color.tasty({ format: 'okhst' })._).toBe('okhst(280 60% 52%)');
     });
 
     it('okhst pastel output renders identically to the non-pastel equivalent', () => {
@@ -2557,7 +2557,7 @@ describe('glaze', () => {
         { hue: 280, saturation: 80, tone: 52 },
         { pastel: true },
       );
-      const okhstStr = pastel.tasty({ format: 'okhst' })[''];
+      const okhstStr = pastel.tasty({ format: 'okhst' })._;
       // Re-parse the emitted okhst string as a non-pastel color; it should
       // render the same 8-bit RGB as the original pastel token (2-decimal
       // saturation rounding stays within 8-bit quantization).
@@ -2885,15 +2885,15 @@ describe('glaze', () => {
 
     it('exports token / tasty / json with oklch by default', () => {
       const color = glaze.color({ hue: 280, saturation: 80, tone: 52 });
-      expect(color.token()['']).toMatch(/^oklch\(/);
-      expect(color.tasty()['']).toMatch(/^oklch\(/);
+      expect(color.token()._).toMatch(/^oklch\(/);
+      expect(color.tasty()._).toMatch(/^oklch\(/);
       expect(color.json().light).toMatch(/^oklch\(/);
     });
 
     it('emits okhst via token() and tasty()', () => {
       const color = glaze.color({ hue: 280, saturation: 80, tone: 52 });
-      expect(color.token({ format: 'okhst' })['']).toMatch(/^okhst\(/);
-      expect(color.tasty({ format: 'okhst' })['']).toMatch(/^okhst\(/);
+      expect(color.token({ format: 'okhst' })._).toMatch(/^okhst\(/);
+      expect(color.tasty({ format: 'okhst' })._).toMatch(/^okhst\(/);
     });
 
     it('rejects okhsl and okhst on css / json / tailwind', () => {
@@ -2911,7 +2911,7 @@ describe('glaze', () => {
 
     it('supports format option', () => {
       const color = glaze.color({ hue: 280, saturation: 80, tone: 52 });
-      expect(color.token({ format: 'rgb' })['']).toMatch(/^rgb\(/);
+      expect(color.token({ format: 'rgb' })._).toMatch(/^rgb\(/);
       expect(color.json({ format: 'hsl' }).light).toMatch(/^hsl\(/);
     });
 
@@ -3198,7 +3198,7 @@ describe('glaze', () => {
 
       it('names the token for messages without changing output keys', () => {
         const token = glaze.color({ from: '#26fcb2', name: 'accent' }).token();
-        expect(token['']).toMatch(/^oklch\(/);
+        expect(token._).toMatch(/^oklch\(/);
       });
     });
 
@@ -5365,7 +5365,7 @@ describe('glaze', () => {
         // Key sets, so an empty-but-present tier is caught too.
         expect(Object.keys(theme.tokens())).toEqual(['light', 'dark']);
         expect(Object.keys(theme.tasty()['#surface'])).toEqual([
-          '',
+          '_',
           '@media(prefers-color-scheme: dark)',
         ]);
         expect(
