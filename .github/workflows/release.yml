@@ -142,11 +142,12 @@ jobs:
               }
             }
 
-      - name: Trigger website redeploy
+      # The website of Tasty, tasty.style, runs Glaze too.
+      - name: Update tasty.style
         if: steps.changesets.outputs.published == 'true'
         uses: peter-evans/repository-dispatch@v3
         with:
           token: ${{ secrets.DISPATCH_TOKEN }}
-          repository: tenphi/tasty.style
+          repository: tenphi/tasty
           event-type: glaze-release
           client-payload: '{"version": "${{ fromJSON(steps.changesets.outputs.publishedPackages)[0].version }}"}'
