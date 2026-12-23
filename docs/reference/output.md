@@ -9,7 +9,7 @@ Themes and [palettes](./palette.md) have the same exporters. [Color tokens](./co
 | --- | --- | --- |
 | [`css()`](#cssoptions) | Declarations, one string per scheme | Plain CSS |
 | [`tailwind()`](#tailwindoptions) | A stylesheet | Tailwind CSS v4 |
-| [`tasty()`](#tastyoptions) | `{ '#name': { '': …, '<state>': … } }` | [Tasty](https://tasty.style) |
+| [`tasty()`](#tastyoptions) | `{ '#name': { _: …, '<state>': … } }` | [Tasty](https://tasty.style) |
 | [`tokens()`](#tokensoptions) | `{ light: { name: … }, dark: {…} }` | JavaScript, by scheme |
 | [`json()`](#jsonoptions) | `{ name: { light: …, dark: … } }` | JavaScript, by color |
 | [`dtcg()`](#dtcgoptions) | One design-token document per scheme | Figma, Style Dictionary, Tokens Studio |
@@ -102,7 +102,7 @@ An at-rule wraps the other selector, or `:root` when there is none.
 ```ts
 theme.tasty()['#surface'];
 // {
-//   '': 'oklch(0.97 0.0128 280)',
+//   _: 'oklch(0.97 0.0128 280)',
 //   '@media(prefers-color-scheme: dark)': 'oklch(0.279 0.1015 280)',
 // }
 ```
@@ -114,11 +114,13 @@ theme.tasty()['#surface'];
 | `modes` | | See [Output modes](#output-modes) |
 | `splitHue`, `name` | | As in `css()`, as `$<name>-hue` tokens |
 
+Needs Tasty 2.7 or later. In Tasty 3, a color that overrides a base style [needs the `''` key](../migration.md#36--_-for-the-default-state-in-tasty).
+
 ### State aliases
 
 | Variant | Key | Default |
 | --- | --- | --- |
-| `light` | `''` | |
+| `light` | `_` | |
 | `dark` | `states.dark` | `@media(prefers-color-scheme: dark)` |
 | `lightContrast` | `states.highContrast` | `@media(prefers-contrast: more)` |
 | `darkContrast` | Both, joined with `&` | |

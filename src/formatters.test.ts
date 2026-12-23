@@ -207,7 +207,7 @@ describe('output options', () => {
       expect(dark).not.toContain('--brand-hue:');
       expect(
         theme.tasty({ splitHue: true, name: 'brand' })['$brand-hue'],
-      ).toEqual({ '': '240' });
+      ).toEqual({ _: '240' });
     });
 
     it('emits no dead dark hue var for a color achromatic in light', () => {
@@ -377,7 +377,7 @@ describe('output options', () => {
         '--logo-hue: 266.16;',
       );
       expect(theme.tasty({ splitHue: true })['$logo-hue']).toEqual({
-        '': '266.16',
+        _: '266.16',
       });
     });
 
@@ -492,7 +492,7 @@ describe("the 'hex' format", () => {
     for (const value of Object.values(tasty)) {
       for (const state of Object.values(value)) expect(state).toMatch(hex);
     }
-    expect(tasty['#veil']['']).toMatch(/^#[0-9a-f]{8}$/);
+    expect(tasty['#veil']._).toMatch(/^#[0-9a-f]{8}$/);
 
     const json = theme.json({ format: 'hex' });
     expect(json.text.light).toMatch(hex);
