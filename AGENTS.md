@@ -116,5 +116,6 @@ Each fact has one home:
 
 - A push to `main` opens a version PR through Changesets. Merging that PR publishes to npm.
 - Every push to a PR publishes `0.0.0-snapshot.<sha>`, and a comment gives the install command.
-- npm trusts the workflow through the `release` environment (OIDC). `RELEASE_TOKEN` is a GitHub token of this repository with write access to contents and pull requests: renew it before it expires.
-- The repository must allow GitHub Actions to create pull requests.
+- npm trusts the workflow through the `release` environment (OIDC).
+- The repository must allow GitHub Actions to create pull requests. GitHub runs the checks of the version PR only after someone approves them.
+- After a release, the workflow tells `tenphi/tasty` to move its website, tasty.style, to the new version. `DISPATCH_TOKEN` is a GitHub token with write access to the contents of `tenphi/tasty`: renew it before it expires. If it fails, a daily run there picks up the release.
